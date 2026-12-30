@@ -1,41 +1,21 @@
 [package]
 name = "wayflex"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "GPL-3.0-only"
-description = "Tailwind-inspired pure-Flexbox UI layout, automatic hit-testing, and tactile glass rendering engine for Rust & Wayland (powered by Taffy)."
+description = "Tailwind-inspired 100% pure-Flexbox UI layout and automatic hit-testing engine for Rust & Wayland (powered by Taffy, renderer-agnostic)."
 repository = "https://github.com/pedryvo/wayflex"
 homepage = "https://pedryvo.github.io/wayflex/"
 documentation = "https://docs.rs/wayflex"
 readme = "README.md"
-keywords = ["flexbox", "tailwind", "wayland", "layout", "gui"]
-categories = ["gui", "graphics"]
+keywords = ["flexbox", "tailwind", "wayland", "layout", "taffy"]
+categories = ["gui", "rendering"]
 
 [features]
-default = ["skia"]
-skia = ["dep:tiny-skia", "dep:cosmic-text", "dep:resvg"]
+default = []
+serde = ["dep:serde"]
 
 [dependencies]
 taffy = { version = "0.17", default-features = false, features = ["flexbox", "taffy_tree", "std"] }
-serde = { version = "1", features = ["derive"] }
-toml = "0.8"
 thiserror = "2"
-
-tiny-skia = { version = "0.11", optional = true }
-cosmic-text = { version = "0.12", optional = true }
-resvg = { version = "0.45", optional = true }
-
-[profile.dev.package."*"]
-opt-level = 2
-
-[[example]]
-name = "aero_dashboard"
-required-features = ["skia"]
-
-[[example]]
-name = "folio_files"
-required-features = ["skia"]
-
-[[example]]
-name = "quick_settings"
-required-features = ["skia"]
+serde = { version = "1", features = ["derive"], optional = true }

@@ -1,40 +1,23 @@
-name: Release & Pages
+name: Release
 
 on:
   push:
     tags:
       - "v*"
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: "Optional tag name for manual Pages/release validation"
-        required: false
-        default: ""
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
-
-concurrency:
-  group: "wayflex-pages"
-  cancel-in-progress: false
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  build-and-release:
-    name: Build, Test & Publish Release Artifacts
+  publish-release:
+    name: Validate, Package & Publish GitHub Release
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Install Noto fonts for crisp PNG renders
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends fonts-noto-core fontconfig
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -44,27 +27,31 @@ jobs:
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@v2
 
-      - name: Validate formatting, clippy & tests
+      - name: Validate formatting, clippy, tests & docs
+        env:
+          RUSTDOCFLAGS: "-D warnings"
         run: |
           cargo fmt --all -- --check
           cargo clippy --all-targets -- -D warnings
-          cargo clippy --no-default-features --all-targets -- -D warnings
+          cargo clippy --all-features --all-targets -- -D warnings
           cargo test --all-targets
+          cargo test --all-features --all-targets
           cargo test --doc
+          cargo doc --no-deps
 
-      - name: Generate release example PNGs & checksums
+      - name: Package crate archive & checksums
         run: |
-          TAG="${GITHUB_REF_NAME:-v0.1.0}"
-          mkdir -p dist/previews
-          cargo run --release --example aero_dashboard -- dist/previews
-          cargo run --release --example folio_files -- dist/previews
-          cargo run --release --example quick_settings -- dist/previews
-          tar -czf "dist/wayflex-${TAG}-examples-png.tar.gz" -C dist/previews .
-          (cd dist && sha256sum "wayflex-${TAG}-examples-png.tar.gz" previews/*.png > SHA256SUMS)
-          ls -lh dist dist/previews
+          TAG="${GITHUB_REF_NAME}"
+          mkdir -p dist
+          cargo package --allow-dirty --no-verify
+          cp target/package/wayflex-*.crate dist/
+          cargo run --release --example wayland_shell > dist/wayland_shell-output.txt
+          cargo run --release --example custom_measurer > dist/custom_measurer-output.txt
+          cargo run --release --example responsive_wrap > dist/responsive_wrap-output.txt
+          (cd dist && sha256sum wayflex-*.crate *.txt > SHA256SUMS)
+          ls -lh dist
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -72,49 +59,25 @@ jobs:
           NOTES=$(cat <<EOF
           ## Wayflex ${TAG}
 
-          Tailwind-inspired **100% pure-Flexbox** UI layout, automatic \`HitTree\`, and tactile glass rendering engine for Rust & Wayland (powered by \`taffy\` 0.17, \`tiny-skia\`, \`cosmic-text\`, and \`resvg\`).
+          Tailwind-inspired **100% pure-Flexbox** UI layout and automatic \`HitTree\` engine for Rust & Wayland (powered by \`taffy\` 0.17, completely renderer-agnostic).
 
           ### Highlights
-          - Pure W3C Flexbox engine (\`taffy\` with \`grid\` disabled; rejects CSS Grid classes with \`GridNotSupported\`)
-          - Tailwind-style \`.tw("...")\` utility parser + typed fluent builders + CSS typography inheritance
-          - Exact \`cosmic-text\` measurement & automatic ellipsis truncation (\`truncate\`)
-          - Front-to-back \`HitTree\` respecting \`overflow-hidden\` and \`overflow-y-auto\`
-          - Built-in \`Frutiger Aero\`, \`Dark Aero\`, \`Metro\`, and \`Plastik 2026\` themes + Krystal TOML compatibility
+          - Pure W3C Flexbox engine (\`taffy\` with \`grid\` disabled; rejects CSS Grid tokens with \`WayflexStyleError::GridNotSupported\`)
+          - Zero graphics/theme bloat in core — only \`taffy\` + \`thiserror\` (plus optional \`serde\`)
+          - Generic \`Node<T = ()>\` payload + pluggable \`Measurer<T>\` trait + \`parse_tw_extract\` for mixing layout and custom renderer tokens
+          - Viewport-absolute \`LayoutRect\`, inner \`content_rect\`, accumulated \`clip_rect\`, fractional HiDPI \`PhysicalRect\`, and front-to-back \`HitTree\`
 
           ### Interactive Playground
           https://pedryvo.github.io/wayflex/
           EOF
           )
           if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" dist/wayflex-*.tar.gz dist/SHA256SUMS dist/previews/*.png --clobber
+            gh release upload "${TAG}" dist/wayflex-*.crate dist/SHA256SUMS dist/*.txt --clobber
           else
             gh release create "${TAG}" \
-              dist/wayflex-*.tar.gz \
+              dist/wayflex-*.crate \
               dist/SHA256SUMS \
-              dist/previews/*.png \
+              dist/*.txt \
               --title "Wayflex ${TAG}" \
               --notes "${NOTES}"
           fi
-
-  deploy-pages:
-    name: Deploy GitHub Pages
-    runs-on: ubuntu-latest
-    needs: build-and-release
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: docs/pages
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4

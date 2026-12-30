@@ -1,18 +1,83 @@
-//! Pure-Flexbox layout computation via `taffy` + HiDPI geometry resolution.
+//! Pure-Flexbox layout engine (`taffy` Flexbox-only) + pluggable [`Measurer`] + HiDPI geometry.
 
+#[cfg(feature = "serde")]
+use serde::{Deserialize, Serialize};
 use taffy::prelude as tp;
 
 use crate::hit::HitTree;
-use crate::node::{Node, NodeKind};
-use crate::style::{OverflowMode, WayflexStyle};
+use crate::node::Node;
+use crate::style::{FlexStyle, OverflowMode};
+
+/// Available space constraint forwarded to [`Measurer::measure`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum AvailableSpace {
+    /// Concrete maximum extent in logical pixels.
+    Definite(f32),
+    /// Intrinsic minimum content size query.
+    MinContent,
+    /// Intrinsic maximum content size query.
+    MaxContent,
+}
+
+impl From<tp::AvailableSpace> for AvailableSpace {
+    fn from(value: tp::AvailableSpace) -> Self {
+        match value {
+            tp::AvailableSpace::Definite(px) => Self::Definite(px),
+            tp::AvailableSpace::MinContent => Self::MinContent,
+            tp::AvailableSpace::MaxContent => Self::MaxContent,
+        }
+    }
+}
+
+/// Pluggable intrinsic size measurer for leaf nodes (e.g., text shaping via `cosmic-text`,
+/// Pango, FreeType, images, or custom Wayland subsurfaces).
+pub trait Measurer<T = ()> {
+    /// Returns the intrinsic `(width, height)` in logical pixels for a leaf node carrying `data`.
+    fn measure(
+        &mut self,
+        data: &T,
+        known_width: Option<f32>,
+        known_height: Option<f32>,
+        available_width: AvailableSpace,
+        available_height: AvailableSpace,
+    ) -> (f32, f32);
+}
+
+/// Zero-overhead default measurer returning `(0, 0)` for leaves without explicit CSS dimensions.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct NoopMeasurer;
+
+impl<T> Measurer<T> for NoopMeasurer {
+    fn measure(
+        &mut self,
+        _data: &T,
+        known_width: Option<f32>,
+        known_height: Option<f32>,
+        _available_width: AvailableSpace,
+        _available_height: AvailableSpace,
+    ) -> (f32, f32) {
+        (known_width.unwrap_or(0.0), known_height.unwrap_or(0.0))
+    }
+}
 
 /// Axis-aligned rectangle in logical pixels relative to the viewport top-left `(0, 0)`.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct LayoutRect {
     pub x: f32,
     pub y: f32,
     pub width: f32,
     pub height: f32,
+}
+
+/// Edge-snapped physical pixel rectangle for fractional HiDPI (`1.25×`, `1.5×`, `2.0×`) buffers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+pub struct PhysicalRect {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
 }
 
 impl LayoutRect {
@@ -27,6 +92,18 @@ impl LayoutRect {
         }
     }
 
+    /// Right edge (`x + width`).
+    #[must_use]
+    pub fn right(&self) -> f32 {
+        self.x + self.width
+    }
+
+    /// Bottom edge (`y + height`).
+    #[must_use]
+    pub fn bottom(&self) -> f32 {
+        self.y + self.height
+    }
+
     /// Returns `true` if logical point `(px, py)` falls inside `[x, x+width) × [y, y+height)`.
     #[must_use]
     pub fn contains(&self, px: f32, py: f32) -> bool {
@@ -38,8 +115,8 @@ impl LayoutRect {
     pub fn intersect(&self, other: &Self) -> Option<Self> {
         let left = self.x.max(other.x);
         let top = self.y.max(other.y);
-        let right = (self.x + self.width).min(other.x + other.width);
-        let bottom = (self.y + self.height).min(other.y + other.height);
+        let right = self.right().min(other.right());
+        let bottom = self.bottom().min(other.bottom());
         if right > left && bottom > top {
             Some(Self::new(left, top, right - left, bottom - top))
         } else {
@@ -47,32 +124,44 @@ impl LayoutRect {
         }
     }
 
-    /// Scales this logical rectangle into snapped integer physical pixel coordinates `(x, y, w, h)`.
+    /// Converts this logical rectangle to an edge-snapped [`PhysicalRect`] at `scale_factor`.
+    ///
+    /// Snapping both `x0`/`x1` and `y0`/`y1` prevents 1px hairline seams between adjacent
+    /// sibling panes under fractional scaling (`1.25×`, `1.5×`, `1.75×`).
     #[must_use]
-    pub fn to_physical_i32(&self, scale_factor: f32) -> (i32, i32, u32, u32) {
+    pub fn to_physical(&self, scale_factor: f32) -> PhysicalRect {
         let s = sanitize_scale(scale_factor);
         let x0 = (self.x * s).round() as i32;
         let y0 = (self.y * s).round() as i32;
         let x1 = ((self.x + self.width) * s).round() as i32;
         let y1 = ((self.y + self.height) * s).round() as i32;
-        (x0, y0, (x1 - x0).max(0) as u32, (y1 - y0).max(0) as u32)
+        PhysicalRect {
+            x: x0,
+            y: y0,
+            width: (x1 - x0).max(0) as u32,
+            height: (y1 - y0).max(0) as u32,
+        }
     }
 }
 
-/// Laid-out node with absolute logical coordinates, resolved style, and active clip rectangle.
+/// Laid-out Flexbox node with absolute logical coordinates, content box, clip rect, and payload `T`.
 #[derive(Debug, Clone, PartialEq)]
-pub struct ComputedNode {
+pub struct ComputedNode<T = ()> {
     pub id: Option<String>,
-    pub kind: NodeKind,
-    pub style: WayflexStyle,
+    pub style: FlexStyle,
+    /// Outer border-box rectangle in viewport-relative logical pixels.
     pub rect: LayoutRect,
+    /// Inner content-box rectangle (excluding border and padding).
+    pub content_rect: LayoutRect,
+    /// Active ancestor clip rectangle (`overflow-hidden` / `overflow-y-auto`), if any.
     pub clip_rect: Option<LayoutRect>,
     pub scroll_y: f32,
-    pub children: Vec<ComputedNode>,
+    pub data: T,
+    pub children: Vec<ComputedNode<T>>,
 }
 
-impl ComputedNode {
-    /// Recursively searches for a laid-out node matching `target_id`.
+impl<T> ComputedNode<T> {
+    /// Recursively finds the first laid-out node matching `target_id`.
     #[must_use]
     pub fn find_by_id(&self, target_id: &str) -> Option<&Self> {
         if self.id.as_deref() == Some(target_id) {
@@ -85,18 +174,26 @@ impl ComputedNode {
         }
         None
     }
+
+    /// Walks the computed tree in front-to-back paint order (parent before children).
+    pub fn visit(&self, f: &mut impl FnMut(&Self)) {
+        f(self);
+        for child in &self.children {
+            child.visit(f);
+        }
+    }
 }
 
-/// Complete Flexbox layout result for a viewport at a given `scale_factor`.
+/// Complete pure-Flexbox layout result for a viewport at a given HiDPI `scale_factor`.
 #[derive(Debug, Clone, PartialEq)]
-pub struct ComputedLayout {
-    pub root: ComputedNode,
+pub struct ComputedLayout<T = ()> {
+    pub root: ComputedNode<T>,
     pub viewport_width: f32,
     pub viewport_height: f32,
     pub scale_factor: f32,
 }
 
-impl ComputedLayout {
+impl<T> ComputedLayout<T> {
     /// Builds a front-to-back [`HitTree`] from this layout for pointer hit-testing.
     #[must_use]
     pub fn hit_tree(&self) -> HitTree {
@@ -105,11 +202,11 @@ impl ComputedLayout {
 
     /// Finds a laid-out node by its `.id(...)`.
     #[must_use]
-    pub fn find_by_id(&self, target_id: &str) -> Option<&ComputedNode> {
+    pub fn find_by_id(&self, target_id: &str) -> Option<&ComputedNode<T>> {
         self.root.find_by_id(target_id)
     }
 
-    /// Returns the physical pixel buffer dimensions `(width, height)` for this viewport & scale.
+    /// Returns the physical pixel buffer dimensions `(width, height)` for this viewport and scale.
     #[must_use]
     pub fn physical_size(&self) -> (u32, u32) {
         let s = sanitize_scale(self.scale_factor);
@@ -118,56 +215,49 @@ impl ComputedLayout {
             (self.viewport_height * s).round().max(1.0) as u32,
         )
     }
+
+    /// Returns the snapped physical pixel rectangle of a laid-out node.
+    #[must_use]
+    pub fn physical_rect(&self, rect: LayoutRect) -> PhysicalRect {
+        rect.to_physical(self.scale_factor)
+    }
 }
 
-enum MeasureContext {
-    Text {
-        content: String,
-        font_size: f32,
-        bold: bool,
-        mono: bool,
-        truncate: bool,
-    },
-    SvgIcon {
-        size_px: f32,
-    },
-}
-
-/// Computes pure-Flexbox layout for `root` inside `viewport_width × viewport_height` logical pixels.
+/// Computes pure-Flexbox layout for `root` inside `viewport_width × viewport_height` logical pixels
+/// using [`NoopMeasurer`].
 #[must_use]
-pub fn compute_layout(
-    root: &Node,
+pub fn compute_layout<T: Clone>(
+    root: &Node<T>,
     viewport_width: f32,
     viewport_height: f32,
     scale_factor: f32,
-) -> ComputedLayout {
-    compute_layout_with_fonts(
+) -> ComputedLayout<T> {
+    let mut noop = NoopMeasurer;
+    compute_layout_with_measurer(
         root,
         viewport_width,
         viewport_height,
         scale_factor,
-        "Noto Sans",
-        "JetBrains Mono",
+        &mut noop,
     )
 }
 
-/// Computes pure-Flexbox layout using explicit UI and monospace font family names for text measurement.
+/// Computes pure-Flexbox layout for `root` with a custom [`Measurer`] for intrinsic leaf sizing.
 #[must_use]
-pub fn compute_layout_with_fonts(
-    root: &Node,
+pub fn compute_layout_with_measurer<T: Clone, M: Measurer<T>>(
+    root: &Node<T>,
     viewport_width: f32,
     viewport_height: f32,
     scale_factor: f32,
-    font_ui: &str,
-    font_mono: &str,
-) -> ComputedLayout {
+    measurer: &mut M,
+) -> ComputedLayout<T> {
     let vw = viewport_width.max(1.0);
     let vh = viewport_height.max(1.0);
     let scale = sanitize_scale(scale_factor);
 
-    let mut taffy: taffy::TaffyTree<MeasureContext> = taffy::TaffyTree::new();
-    let mut resolved_tree = Vec::new();
-    let root_id = build_taffy_subtree(&mut taffy, root, None, &mut resolved_tree);
+    let mut taffy: taffy::TaffyTree<usize> = taffy::TaffyTree::new();
+    let mut metas = Vec::new();
+    let root_id = build_taffy_subtree(&mut taffy, root, &mut metas);
 
     let available = tp::Size {
         width: tp::AvailableSpace::Definite(vw),
@@ -183,21 +273,37 @@ pub fn compute_layout_with_fonts(
                 style,
                 |_, _| 0.0,
                 |known_dimensions, available_space| {
-                    measure_leaf(
-                        known_dimensions,
-                        available_space,
-                        node_context,
-                        font_ui,
-                        font_mono,
-                    )
+                    if let (Some(w), Some(h)) = (known_dimensions.width, known_dimensions.height) {
+                        return tp::Size {
+                            width: w,
+                            height: h,
+                        };
+                    }
+                    if let Some(&meta_idx) = node_context.as_deref() {
+                        let (w, h) = measurer.measure(
+                            &metas[meta_idx].data,
+                            known_dimensions.width,
+                            known_dimensions.height,
+                            available_space.width.into(),
+                            available_space.height.into(),
+                        );
+                        tp::Size {
+                            width: known_dimensions.width.unwrap_or(w.max(0.0)),
+                            height: known_dimensions.height.unwrap_or(h.max(0.0)),
+                        }
+                    } else {
+                        tp::Size {
+                            width: known_dimensions.width.unwrap_or(0.0),
+                            height: known_dimensions.height.unwrap_or(0.0),
+                        }
+                    }
                 },
             )
         },
     );
 
     let mut cursor = 0usize;
-    let computed_root =
-        extract_computed(&taffy, root_id, &resolved_tree, &mut cursor, 0.0, 0.0, None);
+    let computed_root = extract_computed(&taffy, root_id, &metas, &mut cursor, 0.0, 0.0, None);
 
     ComputedLayout {
         root: computed_root,
@@ -207,61 +313,38 @@ pub fn compute_layout_with_fonts(
     }
 }
 
-struct ResolvedNodeMeta {
+struct NodeMeta<T> {
     id: Option<String>,
-    kind: NodeKind,
-    style: WayflexStyle,
+    style: FlexStyle,
     scroll_y: f32,
+    data: T,
     taffy_children: Vec<taffy::NodeId>,
 }
 
-fn build_taffy_subtree(
-    taffy: &mut taffy::TaffyTree<MeasureContext>,
-    node: &Node,
-    parent_style: Option<&WayflexStyle>,
-    metas: &mut Vec<ResolvedNodeMeta>,
+fn build_taffy_subtree<T: Clone>(
+    taffy: &mut taffy::TaffyTree<usize>,
+    node: &Node<T>,
+    metas: &mut Vec<NodeMeta<T>>,
 ) -> taffy::NodeId {
-    let mut resolved_style = node.styles.resolve(node.interaction);
-    if let Some(parent) = parent_style {
-        resolved_style.inherit_typography_from(parent);
-    }
-    let taffy_style = resolved_style.to_taffy();
-
+    let taffy_style = node.style.to_taffy();
     let meta_idx = metas.len();
-    metas.push(ResolvedNodeMeta {
+    metas.push(NodeMeta {
         id: node.id.clone(),
-        kind: node.kind.clone(),
-        style: resolved_style.clone(),
+        style: node.style.clone(),
         scroll_y: node.scroll_y,
+        data: node.data.clone(),
         taffy_children: Vec::new(),
     });
 
     if node.children.is_empty() {
-        match &node.kind {
-            NodeKind::Text(content) => taffy
-                .new_leaf_with_context(
-                    taffy_style,
-                    MeasureContext::Text {
-                        content: content.clone(),
-                        font_size: resolved_style.effective_font_size(),
-                        bold: resolved_style.effective_font_bold(),
-                        mono: resolved_style.effective_font_mono(),
-                        truncate: resolved_style.truncate,
-                    },
-                )
-                .expect("taffy leaf text"),
-            NodeKind::SvgIcon { size_px, .. } => taffy
-                .new_leaf_with_context(taffy_style, MeasureContext::SvgIcon { size_px: *size_px })
-                .expect("taffy leaf icon"),
-            NodeKind::Box | NodeKind::Progress { .. } | NodeKind::Spacer => {
-                taffy.new_leaf(taffy_style).expect("taffy leaf")
-            }
-        }
+        taffy
+            .new_leaf_with_context(taffy_style, meta_idx)
+            .expect("taffy leaf")
     } else {
         let child_ids: Vec<taffy::NodeId> = node
             .children
             .iter()
-            .map(|c| build_taffy_subtree(taffy, c, Some(&resolved_style), metas))
+            .map(|c| build_taffy_subtree(taffy, c, metas))
             .collect();
         metas[meta_idx].taffy_children = child_ids.clone();
         taffy
@@ -270,135 +353,15 @@ fn build_taffy_subtree(
     }
 }
 
-fn measure_leaf(
-    known_dimensions: tp::Size<Option<f32>>,
-    available_space: tp::Size<tp::AvailableSpace>,
-    context: Option<&mut MeasureContext>,
-    font_ui: &str,
-    font_mono: &str,
-) -> tp::Size<f32> {
-    if let (Some(w), Some(h)) = (known_dimensions.width, known_dimensions.height) {
-        return tp::Size {
-            width: w,
-            height: h,
-        };
-    }
-
-    match context {
-        Some(MeasureContext::SvgIcon { size_px }) => tp::Size {
-            width: known_dimensions.width.unwrap_or(*size_px),
-            height: known_dimensions.height.unwrap_or(*size_px),
-        },
-        Some(MeasureContext::Text {
-            content,
-            font_size,
-            bold,
-            mono,
-            truncate,
-        }) => {
-            let line_h = (*font_size * 1.36).ceil();
-            let natural_w = measure_text_natural_width(
-                content,
-                *font_size,
-                line_h,
-                *bold,
-                if *mono { font_mono } else { font_ui },
-                *mono,
-            );
-
-            let width = match known_dimensions.width {
-                Some(w) => w,
-                None => match available_space.width {
-                    tp::AvailableSpace::Definite(max_w) => natural_w.min(max_w),
-                    tp::AvailableSpace::MinContent => {
-                        if *truncate {
-                            0.0
-                        } else {
-                            natural_w
-                        }
-                    }
-                    tp::AvailableSpace::MaxContent => natural_w,
-                },
-            };
-            let height = known_dimensions.height.unwrap_or(line_h);
-            tp::Size { width, height }
-        }
-        None => tp::Size {
-            width: known_dimensions.width.unwrap_or(0.0),
-            height: known_dimensions.height.unwrap_or(0.0),
-        },
-    }
-}
-
-#[cfg(feature = "skia")]
-fn measure_text_natural_width(
-    content: &str,
-    font_size: f32,
-    line_h: f32,
-    bold: bool,
-    family_name: &str,
-    _mono: bool,
-) -> f32 {
-    use std::sync::{Mutex, OnceLock};
-
-    use cosmic_text::{Attrs, Buffer, Family, FontSystem, Metrics, Shaping, Weight, Wrap};
-
-    if content.is_empty() {
-        return 0.0;
-    }
-
-    static FONT_SYS: OnceLock<Mutex<FontSystem>> = OnceLock::new();
-    let mutex = FONT_SYS.get_or_init(|| Mutex::new(FontSystem::new()));
-    let Ok(mut font_system) = mutex.lock() else {
-        return (content.chars().count() as f32 * font_size * 0.68).ceil() + 2.0;
-    };
-
-    let metrics = Metrics::new(font_size.max(6.0), line_h.max(8.0));
-    let mut buf = Buffer::new(&mut font_system, metrics);
-    buf.set_wrap(&mut font_system, Wrap::None);
-    buf.set_size(&mut font_system, Some(100_000.0), Some(line_h * 2.0));
-    let mut attrs = Attrs::new().family(Family::Name(family_name));
-    if bold {
-        attrs = attrs.weight(Weight::BOLD);
-    }
-    buf.set_text(&mut font_system, content, attrs, Shaping::Advanced);
-    buf.shape_until_scroll(&mut font_system, false);
-    let measured = buf.layout_runs().next().map(|r| r.line_w).unwrap_or(0.0);
-    // Add 2 logical px safety margin for fractional HiDPI glyph hinting and rounding.
-    (measured + 2.0).ceil()
-}
-
-#[cfg(not(feature = "skia"))]
-fn measure_text_natural_width(
-    content: &str,
-    font_size: f32,
-    _line_h: f32,
-    bold: bool,
-    _family_name: &str,
-    mono: bool,
-) -> f32 {
-    if content.is_empty() {
-        return 0.0;
-    }
-    let ratio = if mono {
-        0.66
-    } else if bold {
-        0.70
-    } else {
-        0.64
-    };
-    (content.chars().count() as f32 * font_size * ratio).ceil() + 2.0
-}
-
-fn extract_computed(
-    taffy: &taffy::TaffyTree<MeasureContext>,
+fn extract_computed<T: Clone>(
+    taffy: &taffy::TaffyTree<usize>,
     node_id: taffy::NodeId,
-    metas: &[ResolvedNodeMeta],
+    metas: &[NodeMeta<T>],
     cursor: &mut usize,
     origin_x: f32,
     origin_y: f32,
     inherited_clip: Option<LayoutRect>,
-) -> ComputedNode {
+) -> ComputedNode<T> {
     let meta = &metas[*cursor];
     *cursor += 1;
 
@@ -408,6 +371,17 @@ fn extract_computed(
         origin_y + layout.location.y,
         layout.size.width,
         layout.size.height,
+    );
+
+    let inset_left = layout.border.left + layout.padding.left;
+    let inset_top = layout.border.top + layout.padding.top;
+    let inset_right = layout.border.right + layout.padding.right;
+    let inset_bottom = layout.border.bottom + layout.padding.bottom;
+    let content_rect = LayoutRect::new(
+        rect.x + inset_left,
+        rect.y + inset_top,
+        (rect.width - inset_left - inset_right).max(0.0),
+        (rect.height - inset_top - inset_bottom).max(0.0),
     );
 
     let child_clip = match meta.style.overflow {
@@ -439,11 +413,12 @@ fn extract_computed(
 
     ComputedNode {
         id: meta.id.clone(),
-        kind: meta.kind.clone(),
         style: meta.style.clone(),
         rect,
+        content_rect,
         clip_rect: inherited_clip,
         scroll_y: meta.scroll_y,
+        data: meta.data.clone(),
         children,
     }
 }

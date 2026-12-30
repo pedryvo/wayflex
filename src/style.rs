@@ -1,82 +1,16 @@
-//! Pure-Flexbox layout and visual style definitions for `wayflex`.
+//! Pure-Flexbox layout and box-model style definitions for `wayflex`.
+//!
+//! `wayflex` is intentionally **renderer-agnostic** and **100% Flexbox** (zero CSS Grid):
+//! it owns layout geometry, box-model spacing, overflow/scroll clipping, and hit-testing,
+//! while leaving visual rendering (Skia, OpenGL/GLES, Vulkan, wgpu, Cairo, terminal, etc.)
+//! completely up to the host application or compositor.
 
-use crate::theme::{Rgba, ThemeTokens};
+#[cfg(feature = "serde")]
+use serde::{Deserialize, Serialize};
 
-/// Semantic or literal color reference resolved against [`ThemeTokens`] at paint time.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum ColorRef {
-    Transparent,
-    Surface,
-    Panel,
-    Card,
-    Accent,
-    AccentBright,
-    Text,
-    TextMuted,
-    TextOnAccent,
-    Border,
-    Highlight,
-    Exact(Rgba),
-    WithAlpha { base: BaseColor, alpha: f32 },
-}
-
-/// Base semantic color before alpha modulation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BaseColor {
-    Surface,
-    Panel,
-    Card,
-    Accent,
-    AccentBright,
-    Text,
-    TextMuted,
-    TextOnAccent,
-    Border,
-    Highlight,
-    White,
-    Black,
-}
-
-impl ColorRef {
-    /// Resolves this color against `tokens`.
-    #[must_use]
-    pub fn resolve(self, tokens: &ThemeTokens) -> Rgba {
-        match self {
-            Self::Transparent => Rgba::TRANSPARENT,
-            Self::Surface => tokens.surface,
-            Self::Panel => tokens.panel,
-            Self::Card => tokens.card,
-            Self::Accent => tokens.accent,
-            Self::AccentBright => tokens.accent_bright,
-            Self::Text => tokens.text,
-            Self::TextMuted => tokens.text_muted,
-            Self::TextOnAccent => tokens.text_on_accent,
-            Self::Border => tokens.border,
-            Self::Highlight => tokens.highlight,
-            Self::Exact(c) => c,
-            Self::WithAlpha { base, alpha } => {
-                let c = match base {
-                    BaseColor::Surface => tokens.surface,
-                    BaseColor::Panel => tokens.panel,
-                    BaseColor::Card => tokens.card,
-                    BaseColor::Accent => tokens.accent,
-                    BaseColor::AccentBright => tokens.accent_bright,
-                    BaseColor::Text => tokens.text,
-                    BaseColor::TextMuted => tokens.text_muted,
-                    BaseColor::TextOnAccent => tokens.text_on_accent,
-                    BaseColor::Border => tokens.border,
-                    BaseColor::Highlight => tokens.highlight,
-                    BaseColor::White => Rgba::WHITE,
-                    BaseColor::Black => Rgba::BLACK,
-                };
-                c.with_alpha(alpha)
-            }
-        }
-    }
-}
-
-/// Length/percentage/auto dimension for Flexbox sizing, spacing, and insets.
+/// Length, percentage, or automatic dimension for Flexbox sizing, spacing, and insets.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub enum Dim {
     #[default]
     Auto,
@@ -112,6 +46,7 @@ impl Dim {
 
 /// Four-sided box edges (`top`, `right`, `bottom`, `left`).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct Edges<T> {
     pub top: T,
     pub right: T,
@@ -130,10 +65,22 @@ impl<T: Copy> Edges<T> {
             left: v,
         }
     }
+
+    /// Creates symmetric horizontal (`left`/`right`) and vertical (`top`/`bottom`) edges.
+    #[must_use]
+    pub const fn xy(horizontal: T, vertical: T) -> Self {
+        Self {
+            top: vertical,
+            right: horizontal,
+            bottom: vertical,
+            left: horizontal,
+        }
+    }
 }
 
 /// Flexbox main-axis direction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub enum FlexDirection {
     #[default]
     Row,
@@ -142,8 +89,9 @@ pub enum FlexDirection {
     ColumnReverse,
 }
 
-/// Flexbox wrapping behavior.
+/// Flexbox line-wrapping policy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub enum FlexWrap {
     #[default]
     NoWrap,
@@ -151,8 +99,9 @@ pub enum FlexWrap {
     WrapReverse,
 }
 
-/// Main-axis justification.
+/// Main-axis item distribution (`justify-content`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub enum JustifyContent {
     Start,
     Center,
@@ -162,8 +111,9 @@ pub enum JustifyContent {
     SpaceEvenly,
 }
 
-/// Multi-line cross-axis packing (`align-content` for `flex-wrap` containers).
+/// Multi-line cross-axis distribution (`align-content` for `flex-wrap` containers).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub enum AlignContent {
     Start,
     Center,
@@ -174,8 +124,9 @@ pub enum AlignContent {
     SpaceEvenly,
 }
 
-/// Cross-axis item alignment.
+/// Cross-axis item alignment (`align-items`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub enum AlignItems {
     Start,
     Center,
@@ -183,8 +134,9 @@ pub enum AlignItems {
     Stretch,
 }
 
-/// Self cross-axis override.
+/// Individual item cross-axis alignment override (`align-self`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub enum AlignSelf {
     Start,
     Center,
@@ -192,16 +144,18 @@ pub enum AlignSelf {
     Stretch,
 }
 
-/// Positioning mode (`relative` or `absolute`).
+/// Positioning scheme (`relative` or `absolute`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub enum PositionMode {
     #[default]
     Relative,
     Absolute,
 }
 
-/// Overflow clipping / scroll policy.
+/// Overflow clipping and scroll policy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub enum OverflowMode {
     #[default]
     Visible,
@@ -209,40 +163,11 @@ pub enum OverflowMode {
     ScrollY,
 }
 
-/// Surface material preset for tactile Aero/Glass/Bevel/Metro rendering.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum SurfaceMaterial {
-    #[default]
-    Solid,
-    Glass,
-    GlassDark,
-    Bevel,
-    AeroGradient,
-}
-
-/// Elevation shadow preset.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum ShadowLevel {
-    #[default]
-    None,
-    Sm,
-    Md,
-    Lg,
-}
-
-/// Horizontal text alignment inside text boxes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum TextAlign {
-    #[default]
-    Left,
-    Center,
-    Right,
-}
-
-/// Complete pure-Flexbox layout and visual style for a single node.
+/// Complete pure-Flexbox layout and box-model style for a single node.
 #[derive(Debug, Clone, PartialEq)]
-pub struct WayflexStyle {
-    // Flexbox layout
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+pub struct FlexStyle {
+    /// When `true`, maps to `display: none` (excluded from layout and hit-testing).
     pub hidden: bool,
     pub direction: FlexDirection,
     pub wrap: FlexWrap,
@@ -263,78 +188,19 @@ pub struct WayflexStyle {
     pub max_width: Dim,
     pub min_height: Dim,
     pub max_height: Dim,
+    pub aspect_ratio: Option<f32>,
     pub padding: Edges<f32>,
     pub margin: Edges<Dim>,
+    /// Box-model border thicknesses accounted for by Flexbox sizing.
+    pub border: Edges<f32>,
 
-    // Position & overflow
+    // Positioning & overflow
     pub position: PositionMode,
     pub inset: Edges<Dim>,
     pub overflow: OverflowMode,
-
-    // Visual appearance
-    pub background: Option<ColorRef>,
-    pub material: SurfaceMaterial,
-    pub border_widths: Edges<f32>,
-    pub border_color: Option<ColorRef>,
-    pub corner_radius: f32,
-    pub shadow: ShadowLevel,
-    pub opacity: f32,
-
-    // Typography (inherited from parent containers when `None`, matching CSS/Tailwind)
-    pub text_color: Option<ColorRef>,
-    pub font_size: Option<f32>,
-    pub font_bold: Option<bool>,
-    pub font_mono: Option<bool>,
-    pub text_align: Option<TextAlign>,
-    pub truncate: bool,
 }
 
-impl WayflexStyle {
-    /// Returns the effective font size in logical pixels (`13.5px` default).
-    #[must_use]
-    pub fn effective_font_size(&self) -> f32 {
-        self.font_size.unwrap_or(13.5)
-    }
-
-    /// Returns whether bold font weight is active (`false` default).
-    #[must_use]
-    pub fn effective_font_bold(&self) -> bool {
-        self.font_bold.unwrap_or(false)
-    }
-
-    /// Returns whether monospace font family is active (`false` default).
-    #[must_use]
-    pub fn effective_font_mono(&self) -> bool {
-        self.font_mono.unwrap_or(false)
-    }
-
-    /// Returns the effective horizontal text alignment (`TextAlign::Left` default).
-    #[must_use]
-    pub fn effective_text_align(&self) -> TextAlign {
-        self.text_align.unwrap_or(TextAlign::Left)
-    }
-
-    /// Inherits unset typography properties from `parent`, matching CSS/Tailwind cascades.
-    pub fn inherit_typography_from(&mut self, parent: &Self) {
-        if self.text_color.is_none() {
-            self.text_color = parent.text_color;
-        }
-        if self.font_size.is_none() {
-            self.font_size = parent.font_size;
-        }
-        if self.font_bold.is_none() {
-            self.font_bold = parent.font_bold;
-        }
-        if self.font_mono.is_none() {
-            self.font_mono = parent.font_mono;
-        }
-        if self.text_align.is_none() {
-            self.text_align = parent.text_align;
-        }
-    }
-}
-
-impl Default for WayflexStyle {
+impl Default for FlexStyle {
     fn default() -> Self {
         Self {
             hidden: false,
@@ -355,103 +221,18 @@ impl Default for WayflexStyle {
             max_width: Dim::Auto,
             min_height: Dim::Auto,
             max_height: Dim::Auto,
+            aspect_ratio: None,
             padding: Edges::all(0.0),
             margin: Edges::all(Dim::Px(0.0)),
+            border: Edges::all(0.0),
             position: PositionMode::Relative,
             inset: Edges::all(Dim::Auto),
             overflow: OverflowMode::Visible,
-            background: None,
-            material: SurfaceMaterial::Solid,
-            border_widths: Edges::all(0.0),
-            border_color: None,
-            corner_radius: 0.0,
-            shadow: ShadowLevel::None,
-            opacity: 1.0,
-            text_color: None,
-            font_size: None,
-            font_bold: None,
-            font_mono: None,
-            text_align: None,
-            truncate: false,
         }
     }
 }
 
-/// Optional visual overrides applied when a node is hovered, active/pressed, or selected.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct StateVisualPatch {
-    pub background: Option<ColorRef>,
-    pub material: Option<SurfaceMaterial>,
-    pub border_color: Option<ColorRef>,
-    pub border_width: Option<f32>,
-    pub text_color: Option<ColorRef>,
-    pub opacity: Option<f32>,
-    pub shadow: Option<ShadowLevel>,
-}
-
-impl StateVisualPatch {
-    /// Applies non-`None` overrides onto `target`.
-    pub fn apply_to(&self, target: &mut WayflexStyle) {
-        if let Some(bg) = self.background {
-            target.background = Some(bg);
-        }
-        if let Some(mat) = self.material {
-            target.material = mat;
-        }
-        if let Some(bc) = self.border_color {
-            target.border_color = Some(bc);
-        }
-        if let Some(bw) = self.border_width {
-            target.border_widths = Edges::all(bw);
-        }
-        if let Some(tc) = self.text_color {
-            target.text_color = Some(tc);
-        }
-        if let Some(op) = self.opacity {
-            target.opacity = op;
-        }
-        if let Some(sh) = self.shadow {
-            target.shadow = sh;
-        }
-    }
-}
-
-/// Complete style bundle for a node: base style + interactive state overlays.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct StyleSet {
-    pub base: WayflexStyle,
-    pub hover: StateVisualPatch,
-    pub active: StateVisualPatch,
-    pub selected: StateVisualPatch,
-}
-
-/// Interactive state flags evaluated during rendering.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct NodeInteraction {
-    pub hovered: bool,
-    pub pressed: bool,
-    pub selected: bool,
-}
-
-impl StyleSet {
-    /// Resolves the effective [`WayflexStyle`] for the given interactive state.
-    #[must_use]
-    pub fn resolve(&self, interaction: NodeInteraction) -> WayflexStyle {
-        let mut out = self.base.clone();
-        if interaction.selected {
-            self.selected.apply_to(&mut out);
-        }
-        if interaction.hovered {
-            self.hover.apply_to(&mut out);
-        }
-        if interaction.pressed {
-            self.active.apply_to(&mut out);
-        }
-        out
-    }
-}
-
-impl WayflexStyle {
+impl FlexStyle {
     /// Converts this pure-Flexbox style into a [`taffy::Style`].
     #[must_use]
     pub fn to_taffy(&self) -> taffy::Style {
@@ -554,6 +335,7 @@ impl WayflexStyle {
                 width: self.max_width.to_taffy_lpa(),
                 height: self.max_height.to_taffy_lpa(),
             },
+            aspect_ratio: self.aspect_ratio,
             margin: tp::Rect {
                 left: self.margin.left.to_taffy_lpa(),
                 right: self.margin.right.to_taffy_lpa(),
@@ -567,10 +349,10 @@ impl WayflexStyle {
                 bottom: Dim::Px(self.padding.bottom).to_taffy_lp(),
             },
             border: tp::Rect {
-                left: Dim::Px(self.border_widths.left).to_taffy_lp(),
-                right: Dim::Px(self.border_widths.right).to_taffy_lp(),
-                top: Dim::Px(self.border_widths.top).to_taffy_lp(),
-                bottom: Dim::Px(self.border_widths.bottom).to_taffy_lp(),
+                left: Dim::Px(self.border.left).to_taffy_lp(),
+                right: Dim::Px(self.border.right).to_taffy_lp(),
+                top: Dim::Px(self.border.top).to_taffy_lp(),
+                bottom: Dim::Px(self.border.bottom).to_taffy_lp(),
             },
             flex_direction,
             flex_wrap,

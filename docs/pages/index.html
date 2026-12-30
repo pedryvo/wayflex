@@ -1,107 +1,58 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="aero">
+<html lang="en" data-mode="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Wayflex — Pure-Flexbox UI Layout &amp; Tactile Glass Engine for Rust &amp; Wayland</title>
-  <meta name="description" content="Tailwind-inspired 100% pure-Flexbox UI layout, automatic HitTree, cosmic-text auto-ellipsis, and Frutiger Aero / Metro rendering engine for Rust & Wayland (powered by Taffy)." />
-  <meta property="og:title" content="Wayflex — Pure-Flexbox UI Layout Engine for Rust & Wayland" />
-  <meta property="og:description" content="100% pure Flexbox (zero CSS Grid), Tailwind .tw(...) utilities, automatic HitTree, and HiDPI Frutiger Aero / Metro rendering for Smithay & Wayland." />
+  <title>Wayflex — 100% Pure-Flexbox UI Layout &amp; HitTree Engine for Rust &amp; Wayland</title>
+  <meta name="description" content="Tailwind-inspired 100% pure-Flexbox UI layout and automatic hit-testing engine for Rust & Wayland (powered by Taffy, completely renderer-agnostic)." />
+  <meta property="og:title" content="Wayflex — Pure-Flexbox UI Layout & HitTree Engine for Rust & Wayland" />
+  <meta property="og:description" content="100% pure Flexbox (zero CSS Grid), Tailwind .tw(...) utilities, generic Node<T>, pluggable Measurer<T>, HiDPI PhysicalRect, and automatic HitTree — renderer-agnostic." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://pedryvo.github.io/wayflex/" />
-  <meta property="og:image" content="https://pedryvo.github.io/wayflex/previews/aero_dashboard.png" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Wayflex — Pure-Flexbox UI Engine for Rust & Wayland" />
-  <meta name="twitter:description" content="Tailwind .tw(...) pure-Flexbox layouts, automatic HitTree, and tactile Aero/Metro rendering in Rust." />
-  <meta name="twitter:image" content="https://pedryvo.github.io/wayflex/previews/aero_dashboard.png" />
   <link rel="icon" type="image/svg+xml" href="./wayflex-logo.svg" />
   <style>
     :root {
-      --bg-grad: radial-gradient(circle at 18% 12%, #dff4ff 0%, #c6e8fb 38%, #eef7ff 100%);
-      --surface: rgba(244, 250, 255, 0.86);
-      --glass-top: rgba(255, 255, 255, 0.86);
-      --glass-bot: rgba(218, 238, 252, 0.82);
-      --glass-dark-top: rgba(20, 56, 98, 0.94);
-      --glass-dark-bot: rgba(9, 28, 54, 0.97);
-      --card: rgba(255, 255, 255, 0.92);
-      --accent: #006ec9;
-      --accent-bright: #38bdf8;
-      --text: #0e2238;
-      --text-muted: #406282;
-      --text-on-accent: #ffffff;
-      --border: rgba(118, 174, 218, 0.68);
-      --highlight: rgba(255, 255, 255, 0.88);
-      --shadow: 0 14px 34px rgba(10, 42, 78, 0.14);
-      --shadow-sm: 0 6px 16px rgba(10, 42, 78, 0.10);
-      --radius-lg: 18px;
-      --radius-md: 12px;
-      --radius-sm: 8px;
-      --sheen-opacity: 1;
-      --code-bg: #0b1f38;
-      --code-fg: #e2f1ff;
+      --bg: #0b1120;
+      --bg-subtle: #111827;
+      --surface: #131c2e;
+      --card: #172338;
+      --accent: #38bdf8;
+      --accent-strong: #0284c7;
+      --emerald: #34d399;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --border: rgba(148, 163, 184, 0.22);
+      --code-bg: #070d19;
+      --code-fg: #e2e8f0;
+      --shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
     }
 
-    html[data-theme="dark-aero"] {
-      --bg-grad: radial-gradient(circle at 20% 10%, #163b64 0%, #0b1d34 45%, #071324 100%);
-      --surface: rgba(14, 34, 58, 0.86);
-      --glass-top: rgba(26, 62, 102, 0.82);
-      --glass-bot: rgba(11, 28, 50, 0.90);
-      --glass-dark-top: rgba(14, 38, 66, 0.95);
-      --glass-dark-bot: rgba(6, 17, 32, 0.98);
-      --card: rgba(18, 44, 74, 0.88);
-      --accent: #0e94e2;
-      --accent-bright: #38bdf8;
-      --text: #ecf7ff;
-      --text-muted: #9ac2dc;
-      --text-on-accent: #ffffff;
-      --border: rgba(110, 188, 242, 0.36);
-      --highlight: rgba(210, 240, 255, 0.38);
-      --shadow: 0 18px 40px rgba(2, 8, 18, 0.55);
-      --shadow-sm: 0 8px 20px rgba(2, 8, 18, 0.42);
-      --radius-lg: 18px;
-      --radius-md: 12px;
-      --radius-sm: 8px;
-      --sheen-opacity: 0.72;
-      --code-bg: #05101f;
-      --code-fg: #e0f2fe;
-    }
-
-    html[data-theme="metro"] {
-      --bg-grad: linear-gradient(180deg, #1d1d1d 0%, #181818 100%);
-      --surface: #222222;
-      --glass-top: #262626;
-      --glass-bot: #262626;
-      --glass-dark-top: #141414;
-      --glass-dark-bot: #141414;
-      --card: #292929;
-      --accent: #006ec9;
-      --accent-bright: #33a3ff;
-      --text: #f8fafc;
-      --text-muted: #b0bcc8;
-      --text-on-accent: #ffffff;
-      --border: #484848;
-      --highlight: transparent;
-      --shadow: none;
-      --shadow-sm: none;
-      --radius-lg: 0px;
-      --radius-md: 0px;
-      --radius-sm: 0px;
-      --sheen-opacity: 0;
-      --code-bg: #121212;
-      --code-fg: #f1f5f9;
+    html[data-mode="light"] {
+      --bg: #f8fafc;
+      --bg-subtle: #f1f5f9;
+      --surface: #ffffff;
+      --card: #ffffff;
+      --accent: #0284c7;
+      --accent-strong: #0369a1;
+      --emerald: #059669;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --border: rgba(15, 23, 42, 0.14);
+      --code-bg: #0f172a;
+      --code-fg: #e2e8f0;
+      --shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
     }
 
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; }
     body {
-      font-family: "Noto Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+      font-family: "Inter", "Noto Sans", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
       color: var(--text);
-      background: var(--bg-grad);
       min-height: 100vh;
       line-height: 1.55;
       display: flex;
       flex-direction: column;
-      transition: background 0.25s ease, color 0.2s ease;
     }
 
     a { color: var(--accent); text-decoration: none; }
@@ -114,15 +65,13 @@
       padding: 0 20px;
     }
 
-    /* Glass Header */
     .topbar {
       position: sticky;
       top: 0;
       z-index: 40;
-      background: linear-gradient(180deg, var(--glass-dark-top), var(--glass-dark-bot));
-      backdrop-filter: blur(16px);
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
-      color: #fff;
     }
 
     .topbar-inner {
@@ -137,18 +86,13 @@
     .brand {
       display: flex;
       align-items: center;
-      gap: 12px;
-      color: #fff;
-      font-weight: 700;
+      gap: 10px;
+      color: var(--text);
+      font-weight: 800;
       font-size: 1.12rem;
     }
     .brand:hover { text-decoration: none; }
-
-    .brand-logo {
-      width: 36px;
-      height: 36px;
-      animation: wfFloat 4.8s ease-in-out infinite;
-    }
+    .brand img { width: 34px; height: 34px; }
 
     .nav-controls {
       display: flex;
@@ -160,9 +104,9 @@
     .pill-group {
       display: flex;
       align-items: center;
-      background: rgba(255, 255, 255, 0.10);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      border-radius: var(--radius-sm);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
       padding: 3px;
       gap: 2px;
     }
@@ -170,79 +114,29 @@
     .pill-btn {
       border: none;
       background: transparent;
-      color: rgba(255, 255, 255, 0.85);
+      color: var(--text-muted);
       font: inherit;
       font-size: 0.78rem;
-      font-weight: 600;
+      font-weight: 700;
       padding: 5px 10px;
-      border-radius: calc(var(--radius-sm) * 0.75);
+      border-radius: 7px;
       cursor: pointer;
-      transition: background 0.15s ease, color 0.15s ease;
     }
-
     .pill-btn.active {
-      background: var(--accent);
+      background: var(--accent-strong);
       color: #fff;
     }
 
-    /* Glass Panels & Buttons */
-    .glass-panel {
-      position: relative;
-      background: linear-gradient(180deg, var(--glass-top), var(--glass-bot));
+    .panel {
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
+      border-radius: 16px;
       box-shadow: var(--shadow);
-      overflow: hidden;
     }
 
-    .glass-panel::before {
-      content: "";
-      position: absolute;
-      inset: 1px 1px auto 1px;
-      height: 44%;
-      background: linear-gradient(180deg, var(--highlight), transparent);
-      opacity: calc(var(--sheen-opacity) * 0.34);
-      pointer-events: none;
-    }
-
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 10px 18px;
-      border-radius: var(--radius-md);
-      font-weight: 700;
-      font-size: 0.92rem;
-      cursor: pointer;
-      border: 1px solid var(--border);
-      transition: transform 0.12s ease, filter 0.15s ease;
-    }
-    .btn:hover { transform: translateY(-1px); text-decoration: none; filter: brightness(1.04); }
-
-    .btn-primary {
-      background: linear-gradient(180deg, var(--accent-bright), var(--accent));
-      color: var(--text-on-accent);
-      border-color: var(--accent);
-      box-shadow: var(--shadow-sm);
-    }
-
-    html[data-theme="metro"] .btn-primary {
-      background: var(--accent);
-    }
-
-    .btn-secondary {
-      background: var(--card);
-      color: var(--text);
-    }
-
-    /* Hero */
-    .hero {
-      padding: 46px 0 28px;
-    }
-
+    .hero { padding: 44px 0 24px; }
     .hero-card {
-      padding: 36px;
+      padding: 34px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -251,21 +145,14 @@
     }
 
     .hero-copy {
-      flex: 1 1 460px;
+      flex: 1 1 480px;
       min-width: 0;
       display: flex;
       flex-direction: column;
-      gap: 16px;
-      position: relative;
-      z-index: 1;
+      gap: 15px;
     }
 
-    .badge-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
+    .badge-row { display: flex; flex-wrap: wrap; gap: 8px; }
     .badge {
       display: inline-flex;
       align-items: center;
@@ -274,112 +161,105 @@
       font-size: 0.76rem;
       font-weight: 700;
       border: 1px solid var(--border);
-      background: var(--card);
+      background: var(--bg-subtle);
       color: var(--accent);
     }
-    html[data-theme="metro"] .badge { border-radius: 0; }
 
     h1 {
       margin: 0;
-      font-size: clamp(2rem, 4vw, 2.95rem);
+      font-size: clamp(2rem, 4vw, 2.85rem);
       line-height: 1.12;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.025em;
     }
 
     .hero-sub {
       margin: 0;
-      font-size: 1.05rem;
+      font-size: 1.02rem;
       color: var(--text-muted);
-      max-width: 620px;
+      max-width: 640px;
     }
 
     .hero-actions {
       display: flex;
       flex-wrap: wrap;
-      gap: 12px;
-      padding-top: 6px;
+      gap: 10px;
+      padding-top: 4px;
     }
 
-    .hero-visual {
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      border: 1px solid var(--border);
+    }
+    .btn:hover { text-decoration: none; filter: brightness(1.06); }
+    .btn-primary {
+      background: var(--accent-strong);
+      border-color: var(--accent-strong);
+      color: #fff;
+    }
+    .btn-secondary {
+      background: var(--card);
+      color: var(--text);
+    }
+
+    .hero-logo {
       flex: 0 0 auto;
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 10px;
-      position: relative;
-      z-index: 1;
     }
+    .hero-logo img { width: 156px; height: 156px; }
 
-    .hero-logo-big {
-      width: 176px;
-      height: 176px;
-      animation: wfFloat 5.5s ease-in-out infinite;
-      filter: drop-shadow(0 16px 26px rgba(0, 82, 163, 0.25));
-    }
-
-    @keyframes wfFloat {
-      0%, 100% { transform: translateY(0px); }
-      50% { transform: translateY(-7px); }
-    }
-
-    /* Section spacing */
-    section { padding: 24px 0; }
+    section { padding: 22px 0; }
     .section-head {
       display: flex;
       flex-wrap: wrap;
       align-items: baseline;
       justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 16px;
+      gap: 8px;
+      margin-bottom: 14px;
     }
-    .section-head h2 {
-      margin: 0;
-      font-size: 1.55rem;
-    }
-    .section-head p {
-      margin: 0;
-      color: var(--text-muted);
-      font-size: 0.94rem;
-    }
+    .section-head h2 { margin: 0; font-size: 1.48rem; }
+    .section-head p { margin: 0; color: var(--text-muted); font-size: 0.92rem; }
 
-    /* Interactive Flexbox Playground */
+    /* Playground */
     .playground {
-      padding: 24px;
+      padding: 22px;
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 14px;
     }
 
-    .pg-toolbar {
+    .pg-bar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      position: relative;
-      z-index: 1;
     }
 
-    .preset-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-
+    .preset-row { display: flex; flex-wrap: wrap; gap: 6px; }
     .preset-chip {
       border: 1px solid var(--border);
-      background: var(--card);
+      background: var(--bg-subtle);
       color: var(--text);
       font: inherit;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 700;
-      padding: 6px 12px;
-      border-radius: var(--radius-sm);
+      padding: 6px 11px;
+      border-radius: 8px;
       cursor: pointer;
     }
     .preset-chip.active {
-      background: var(--accent);
-      border-color: var(--accent);
+      background: var(--accent-strong);
+      border-color: var(--accent-strong);
       color: #fff;
     }
 
@@ -387,57 +267,57 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       background: var(--code-bg);
       color: var(--code-fg);
       border: 1px solid var(--border);
-      border-radius: var(--radius-md);
+      border-radius: 10px;
       padding: 10px 14px;
       font-family: "JetBrains Mono", ui-monospace, monospace;
       font-size: 0.88rem;
-      position: relative;
-      z-index: 1;
     }
-
     .tw-prefix { color: #38bdf8; font-weight: 700; }
     .tw-input {
       flex: 1 1 260px;
       background: transparent;
       border: none;
       outline: none;
-      color: #a7f3d0;
+      color: #6ee7b7;
       font: inherit;
     }
 
     .pg-error {
       display: none;
       padding: 10px 14px;
-      border-radius: var(--radius-sm);
-      background: rgba(220, 38, 38, 0.14);
-      border: 1px solid rgba(239, 68, 68, 0.65);
-      color: #ef4444;
-      font-size: 0.86rem;
+      border-radius: 10px;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.6);
+      color: #f87171;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 0.82rem;
       font-weight: 700;
-      position: relative;
-      z-index: 1;
     }
     .pg-error.visible { display: block; }
 
     .pg-split {
       display: flex;
       flex-wrap: wrap;
-      gap: 16px;
-      position: relative;
-      z-index: 1;
+      gap: 14px;
+    }
+
+    .pg-stage-col {
+      flex: 1 1 460px;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
 
     .pg-stage-wrap {
-      flex: 1 1 460px;
-      min-width: 0;
       min-height: 230px;
-      background: var(--surface);
+      background: var(--bg-subtle);
       border: 1px dashed var(--border);
-      border-radius: var(--radius-md);
+      border-radius: 12px;
       overflow: hidden;
       display: flex;
     }
@@ -446,126 +326,96 @@
       width: 100%;
       min-height: 230px;
       display: flex;
-      transition: all 0.18s ease;
+      transition: all 0.16s ease;
     }
 
     .pg-box {
-      background: linear-gradient(180deg, var(--accent-bright), var(--accent));
-      color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.55);
-      border-radius: var(--radius-sm);
-      padding: 12px 16px;
-      font-weight: 700;
-      font-size: 0.85rem;
-      box-shadow: var(--shadow-sm);
+      background: var(--card);
+      border: 2px solid var(--accent);
+      border-radius: 10px;
+      padding: 12px 14px;
+      min-width: 108px;
       display: flex;
       flex-direction: column;
       justify-content: center;
-      min-width: 96px;
+      cursor: crosshair;
+      transition: border-color 0.12s ease, background 0.12s ease;
     }
-    html[data-theme="metro"] .pg-box { background: var(--accent); border-color: rgba(255,255,255,0.22); }
-    .pg-box small { font-weight: 400; opacity: 0.85; font-size: 0.72rem; }
+    .pg-box:hover, .pg-box.hit {
+      border-color: var(--emerald);
+      background: color-mix(in srgb, var(--emerald) 16%, var(--card));
+    }
+    .pg-box strong { font-size: 0.84rem; font-family: "JetBrains Mono", ui-monospace, monospace; }
+    .pg-box small { color: var(--text-muted); font-size: 0.72rem; }
+
+    .hit-readout {
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--code-bg);
+      color: var(--code-fg);
+      border: 1px solid var(--border);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 0.78rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .hit-readout span b { color: #34d399; }
 
     .pg-code {
-      flex: 1 1 320px;
+      flex: 1 1 340px;
       min-width: 0;
       margin: 0;
       padding: 16px;
       background: var(--code-bg);
       color: var(--code-fg);
-      border-radius: var(--radius-md);
+      border-radius: 12px;
       border: 1px solid var(--border);
       font-family: "JetBrains Mono", ui-monospace, monospace;
-      font-size: 0.8rem;
+      font-size: 0.79rem;
       overflow-x: auto;
       white-space: pre;
     }
 
-    /* Feature & Gallery Flexbox Cards */
-    .cards-wrap {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 16px;
-    }
-
+    /* Feature cards */
+    .cards-wrap { display: flex; flex-wrap: wrap; gap: 14px; }
     .feature-card {
-      flex: 1 1 250px;
-      padding: 20px;
+      flex: 1 1 240px;
+      padding: 18px;
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      box-shadow: var(--shadow-sm);
+      border-radius: 12px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
     }
-
-    .feature-card h3 { margin: 0; font-size: 1.02rem; }
+    .feature-card h3 { margin: 0; font-size: 1rem; }
     .feature-card p { margin: 0; color: var(--text-muted); font-size: 0.88rem; }
 
-    .gallery-card {
-      flex: 1 1 460px;
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .gallery-card img {
-      width: 100%;
-      height: auto;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border);
-      display: block;
-    }
-
-    .gallery-caption {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      font-size: 0.86rem;
-      position: relative;
-      z-index: 1;
-    }
-
-    /* Install + Utility Table */
+    /* Install + Reference */
     .install-box {
-      padding: 20px;
+      padding: 18px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: 14px;
     }
-
     .install-pre {
       flex: 1 1 420px;
       margin: 0;
       padding: 14px 16px;
       background: var(--code-bg);
       color: var(--code-fg);
-      border-radius: var(--radius-md);
+      border-radius: 10px;
       font-family: "JetBrains Mono", ui-monospace, monospace;
       font-size: 0.84rem;
       overflow-x: auto;
-      position: relative;
-      z-index: 1;
     }
 
-    .table-wrap {
-      overflow-x: auto;
-      padding: 6px;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.86rem;
-      position: relative;
-      z-index: 1;
-    }
-
+    .table-wrap { overflow-x: auto; padding: 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
     th, td {
       text-align: left;
       padding: 10px 12px;
@@ -576,21 +426,19 @@
     code {
       font-family: "JetBrains Mono", ui-monospace, monospace;
       font-size: 0.82em;
-      background: rgba(0, 110, 201, 0.12);
+      background: rgba(56, 189, 248, 0.14);
       padding: 2px 5px;
       border-radius: 4px;
     }
 
-    /* Static flow footer — never floats on mobile */
     footer {
       margin-top: auto;
       border-top: 1px solid var(--border);
       background: var(--surface);
-      padding: 24px 0;
-      font-size: 0.86rem;
+      padding: 22px 0;
+      font-size: 0.85rem;
       color: var(--text-muted);
     }
-
     .footer-inner {
       display: flex;
       flex-wrap: wrap;
@@ -598,17 +446,12 @@
       justify-content: space-between;
       gap: 12px;
     }
-
-    .footer-links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 16px;
-    }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 16px; }
 
     @media (max-width: 720px) {
       .hero-card { padding: 22px; }
-      .hero-logo-big { width: 128px; height: 128px; }
-      .playground { padding: 16px; }
+      .hero-logo img { width: 118px; height: 118px; }
+      .playground { padding: 14px; }
     }
   </style>
 </head>
@@ -616,14 +459,13 @@
   <header class="topbar">
     <div class="container topbar-inner">
       <a class="brand" href="#">
-        <img class="brand-logo" src="./wayflex-logo.svg" alt="Wayflex" />
+        <img src="./wayflex-logo.svg" alt="Wayflex" />
         <span>Wayflex</span>
       </a>
       <div class="nav-controls">
-        <div class="pill-group" role="group" aria-label="Theme">
-          <button class="pill-btn active" data-set-theme="aero">Frutiger Aero</button>
-          <button class="pill-btn" data-set-theme="dark-aero">Dark Aero</button>
-          <button class="pill-btn" data-set-theme="metro">Metro</button>
+        <div class="pill-group" role="group" aria-label="Color Mode">
+          <button class="pill-btn active" data-set-mode="dark">Dark</button>
+          <button class="pill-btn" data-set-mode="light">Light</button>
         </div>
         <div class="pill-group" role="group" aria-label="Language">
           <button class="pill-btn" data-set-lang="en">EN</button>
@@ -636,62 +478,75 @@
 
   <main class="container">
     <section class="hero">
-      <div class="glass-panel hero-card">
+      <div class="panel hero-card">
         <div class="hero-copy">
           <div class="badge-row">
             <span class="badge">100% Pure Flexbox</span>
             <span class="badge">Zero CSS Grid</span>
-            <span class="badge">Taffy 0.17 · Rust 2024</span>
-            <span class="badge">GNU GPL-3.0</span>
+            <span class="badge">Renderer-Agnostic</span>
+            <span class="badge">Taffy 0.17 · GNU GPL-3.0</span>
           </div>
-          <h1 data-i18n="heroTitle">Tailwind-Style Pure Flexbox for Rust &amp; Wayland.</h1>
+          <h1 data-i18n="heroTitle">Pure-Flexbox Layout &amp; Automatic HitTree for Rust &amp; Wayland.</h1>
           <p class="hero-sub" data-i18n="heroSub">
-            Build crisp Wayland apps and Smithay shells without manual pixel arithmetic. Automatic HitTree, exact cosmic-text ellipsis truncation, and tactile Frutiger Aero / Dark Aero / Metro surfaces out of the box.
+            Tailwind-style .tw(...) Flexbox utilities, generic Node&lt;T&gt; trees, pluggable Measurer&lt;T&gt;, overflow clipping, HiDPI PhysicalRect snapping, and front-to-back HitTree — with zero graphics or theme lock-in.
           </p>
           <div class="hero-actions">
-            <a class="btn btn-primary" href="#playground" data-i18n="ctaPlay">Try Flexbox Playground</a>
+            <a class="btn btn-primary" href="#playground" data-i18n="ctaPlay">Open Flexbox Playground</a>
             <a class="btn btn-secondary" href="https://github.com/pedryvo/wayflex" target="_blank" rel="noopener">GitHub · pedryvo/wayflex</a>
-            <a class="btn btn-secondary" href="https://github.com/pedryvo/krystal" target="_blank" rel="noopener" data-i18n="ctaKrystal">Built for Krystal DE</a>
+            <a class="btn btn-secondary" href="https://github.com/pedryvo/wayflex/releases" target="_blank" rel="noopener" data-i18n="ctaRel">Releases</a>
           </div>
         </div>
-        <div class="hero-visual">
-          <img class="hero-logo-big" src="./wayflex-logo.svg" alt="Wayflex Tactile Glass Logo" />
-          <span class="badge">v0.1.0</span>
+        <div class="hero-logo">
+          <img src="./wayflex-logo.svg" alt="Wayflex Logo" />
+          <span class="badge">v0.2.0</span>
         </div>
       </div>
     </section>
 
     <section id="playground">
       <div class="section-head">
-        <h2 data-i18n="pgTitle">Interactive Pure-Flexbox Playground</h2>
-        <p data-i18n="pgSub">Edit `.tw(...)` classes live — CSS Grid tokens are intentionally rejected just like in Rust.</p>
+        <h2 data-i18n="pgTitle">Interactive Pure-Flexbox &amp; HitTree Playground</h2>
+        <p data-i18n="pgSub">Edit .tw(...) classes and hover boxes to inspect LayoutRect, HiDPI PhysicalRect, and HitTree::hit_test(x, y).</p>
       </div>
-      <div class="glass-panel playground">
-        <div class="pg-toolbar">
+      <div class="panel playground">
+        <div class="pg-bar">
           <div class="preset-row">
-            <button class="preset-chip active" data-preset="flex flex-row flex-wrap gap-3 p-4 content-start">Quick Settings (flex-wrap)</button>
-            <button class="preset-chip" data-preset="flex flex-row items-center justify-between gap-3 p-4">Aero Header Bar</button>
-            <button class="preset-chip" data-preset="flex flex-col gap-2 p-4 justify-center">Vertical Stack</button>
+            <button class="preset-chip active" data-preset="flex flex-row flex-wrap gap-3 p-4 content-start">Responsive Wrap</button>
+            <button class="preset-chip" data-preset="flex flex-row items-center justify-between gap-3 p-4">Top Panel Bar</button>
+            <button class="preset-chip" data-preset="flex flex-col gap-2 p-4 justify-center">Sidebar Stack</button>
             <button class="preset-chip" data-preset="flex flex-row-reverse items-end justify-evenly gap-4 p-4">Row Reverse</button>
             <button class="preset-chip" data-preset="grid grid-cols-3 gap-3 p-4">Test Grid Reject</button>
+          </div>
+          <div class="pill-group" role="group" aria-label="HiDPI Scale">
+            <button class="pill-btn" data-scale="1">1.0x</button>
+            <button class="pill-btn" data-scale="1.25">1.25x</button>
+            <button class="pill-btn active" data-scale="1.5">1.5x</button>
+            <button class="pill-btn" data-scale="2">2.0x</button>
           </div>
         </div>
 
         <label class="tw-input-wrap">
-          <span class="tw-prefix">.tw("</span>
-          <input id="twInput" class="tw-input" type="text" value="flex flex-row flex-wrap gap-3 p-4 content-start" aria-label="Wayflex Tailwind Flexbox classes" />
-          <span class="tw-prefix">")</span>
+          <span class="tw-prefix">.try_tw("</span>
+          <input id="twInput" class="tw-input" type="text" value="flex flex-row flex-wrap gap-3 p-4 content-start" aria-label="Wayflex Flexbox classes" />
+          <span class="tw-prefix">")?</span>
         </label>
 
         <div id="pgError" class="pg-error" role="alert"></div>
 
         <div class="pg-split">
-          <div class="pg-stage-wrap">
-            <div id="pgStage">
-              <div class="pg-box">Wi-Fi<small>Krystal-5G</small></div>
-              <div class="pg-box">Bluetooth<small>Connected</small></div>
-              <div class="pg-box">Aero Glass<small>Dual-Kawase</small></div>
-              <div class="pg-box">GPU VSync<small>DRM Atomic</small></div>
+          <div class="pg-stage-col">
+            <div class="pg-stage-wrap">
+              <div id="pgStage">
+                <div class="pg-box" data-id="panel.launcher"><strong>panel.launcher</strong><small>Node&lt;T&gt;</small></div>
+                <div class="pg-box" data-id="panel.workspace"><strong>panel.workspace</strong><small>Node&lt;T&gt;</small></div>
+                <div class="pg-box" data-id="panel.tray"><strong>panel.tray</strong><small>Node&lt;T&gt;</small></div>
+                <div class="pg-box" data-id="panel.clock"><strong>panel.clock</strong><small>Node&lt;T&gt;</small></div>
+              </div>
+            </div>
+            <div id="hitReadout" class="hit-readout">
+              <span>hit_test(x, y): <b id="hitId">None</b></span>
+              <span>logical: <b id="hitLogical">—</b></span>
+              <span>physical (<span id="scaleLbl">1.5</span>x): <b id="hitPhys">—</b></span>
             </div>
           </div>
           <pre id="pgCode" class="pg-code"></pre>
@@ -701,72 +556,47 @@
 
     <section>
       <div class="section-head">
-        <h2 data-i18n="featTitle">Designed for Compositors &amp; Native Wayland Apps</h2>
-        <p data-i18n="featSub">One predictable Flexbox model from desktop panels to 3-column file managers.</p>
+        <h2 data-i18n="featTitle">Why Separate Layout from Rendering?</h2>
+        <p data-i18n="featSub">Tiny dependency tree (taffy + thiserror) that plugs into any Rust graphics stack.</p>
       </div>
       <div class="cards-wrap">
         <article class="feature-card">
           <h3 data-i18n="f1Title">100% Pure Flexbox</h3>
-          <p data-i18n="f1Body">Compiles Taffy with Grid and Block layout disabled. Every screen uses flex-row, flex-col, flex-wrap, flex-1, gap, justify, and items.</p>
+          <p data-i18n="f1Body">Compiles Taffy with Grid and Block layout disabled. Every panel, sidebar, popover, and wrapped card grid uses pure W3C Flexbox.</p>
         </article>
         <article class="feature-card">
-          <h3 data-i18n="f2Title">Exact Text &amp; Auto-Ellipsis</h3>
-          <p data-i18n="f2Body">Measures real cosmic-text glyph runs during layout, inherits CSS typography from parents, and ellipsizes overflowing strings cleanly.</p>
+          <h3 data-i18n="f2Title">Zero Renderer Lock-In</h3>
+          <p data-i18n="f2Body">No tiny-skia, no font system, no hardcoded visual theme. Attach your own Node&lt;T&gt; payload and draw with OpenGL, Vulkan, wgpu, Skia, or Cairo.</p>
         </article>
         <article class="feature-card">
-          <h3 data-i18n="f3Title">Zero-Drift HitTree</h3>
-          <p data-i18n="f3Body">Click targets come straight from laid-out Taffy rectangles with overflow-hidden clipping and scroll_y offset propagation built in.</p>
+          <h3 data-i18n="f3Title">Pluggable Measurer&lt;T&gt;</h3>
+          <p data-i18n="f3Body">Plug cosmic-text, Pango, or FreeType into compute_layout_with_measurer so Taffy sizes text and media leaves accurately.</p>
         </article>
         <article class="feature-card">
-          <h3 data-i18n="f4Title">Aero, Dark Aero &amp; Metro</h3>
-          <p data-i18n="f4Body">Switch the same Node tree between glossy Frutiger Aero glass, Dark Aero, Plastik 2026, or sharp 0px Metro with hot-reloadable TOML.</p>
+          <h3 data-i18n="f4Title">HiDPI &amp; Clipped HitTree</h3>
+          <p data-i18n="f4Body">Automatic edge-snapped PhysicalRect (no 1px seams at 1.25x/1.5x) and front-to-back hit_test / scroll_target respecting overflow-hidden.</p>
         </article>
-      </div>
-    </section>
-
-    <section id="gallery">
-      <div class="section-head">
-        <h2 data-i18n="galTitle">Real PNG Renders by Wayflex</h2>
-        <p data-i18n="galSub">Rendered directly in Rust via examples/ with TinySkiaPainter — zero HTML, zero CSS Grid.</p>
-      </div>
-      <div class="cards-wrap">
-        <div class="glass-panel gallery-card">
-          <img src="./previews/aero_dashboard.png" alt="Frutiger Aero Control Dashboard rendered by Wayflex" loading="lazy" />
-          <div class="gallery-caption"><strong>examples/aero_dashboard.rs</strong><span class="badge">Frutiger Aero · 1.5x HiDPI</span></div>
-        </div>
-        <div class="glass-panel gallery-card">
-          <img src="./previews/metro_dashboard.png" alt="Sharp Metro Dashboard rendered by Wayflex" loading="lazy" />
-          <div class="gallery-caption"><strong>examples/aero_dashboard.rs</strong><span class="badge">Metro · 0px Sharp Flat</span></div>
-        </div>
-        <div class="glass-panel gallery-card">
-          <img src="./previews/folio_files.png" alt="Folio 3-column File Manager rendered by Wayflex" loading="lazy" />
-          <div class="gallery-caption"><strong>examples/folio_files.rs</strong><span class="badge">3-Col Flexbox + flex-wrap + truncate</span></div>
-        </div>
-        <div class="glass-panel gallery-card">
-          <img src="./previews/quick_settings.png" alt="Floating Quick Settings rendered by Wayflex" loading="lazy" />
-          <div class="gallery-caption"><strong>examples/quick_settings.rs</strong><span class="badge">2x3 flex-wrap + HitTree · 1.5x</span></div>
-        </div>
       </div>
     </section>
 
     <section id="install">
       <div class="section-head">
         <h2 data-i18n="instTitle">Add Wayflex to Cargo.toml</h2>
-        <p data-i18n="instSub">Use full TinySkiaPainter or disable default features for headless Taffy + HitTree.</p>
+        <p data-i18n="instSub">Compiles in ~1 second with just taffy (Flexbox-only) + thiserror.</p>
       </div>
-      <div class="glass-panel install-box">
+      <div class="panel install-box">
         <pre id="cargoSnippet" class="install-pre">[dependencies]
-wayflex = { git = "https://github.com/pedryvo/wayflex", tag = "v0.1.0" }</pre>
+wayflex = { git = "https://github.com/pedryvo/wayflex", tag = "v0.2.0" }</pre>
         <button id="copyBtn" class="btn btn-primary" data-i18n="copyBtn">Copy Snippet</button>
       </div>
     </section>
 
     <section id="reference">
       <div class="section-head">
-        <h2 data-i18n="refTitle">Tailwind Flexbox Utility Reference (v0.1)</h2>
-        <p data-i18n="refSub">Every token supported by .tw("...") and .try_tw("...").</p>
+        <h2 data-i18n="refTitle">Tailwind Flexbox Utility Reference (v0.2)</h2>
+        <p data-i18n="refSub">Pure layout tokens handled by parse_tw / parse_tw_extract.</p>
       </div>
-      <div class="glass-panel table-wrap">
+      <div class="panel table-wrap">
         <table>
           <thead>
             <tr>
@@ -775,13 +605,13 @@ wayflex = { git = "https://github.com/pedryvo/wayflex", tag = "v0.1.0" }</pre>
             </tr>
           </thead>
           <tbody>
-            <tr><th>Direction &amp; Wrap</th><td><code>flex</code> <code>hidden</code> <code>flex-row</code> <code>flex-col</code> <code>flex-row-reverse</code> <code>flex-col-reverse</code> <code>flex-wrap</code> <code>flex-nowrap</code></td></tr>
-            <tr><th>Flex Ratio</th><td><code>flex-1</code> <code>flex-auto</code> <code>flex-initial</code> <code>flex-none</code> <code>grow</code> <code>grow-0</code> <code>shrink</code> <code>shrink-0</code> <code>basis-1/2</code> <code>basis-[Npx]</code></td></tr>
-            <tr><th>Alignment</th><td><code>justify-start|center|end|between|around|evenly</code> <code>items-start|center|end|stretch</code> <code>content-start|center|end|stretch</code> <code>self-*</code></td></tr>
-            <tr><th>Spacing &amp; Size</th><td><code>gap-*</code> <code>p-*</code> <code>px-*</code> <code>py-*</code> <code>m-*</code> <code>mx-auto</code> <code>w-full</code> <code>h-full</code> <code>w-[Npx]</code> <code>h-[Npx]</code> <code>min-w-0</code> <code>min-h-0</code></td></tr>
-            <tr><th>Surfaces</th><td><code>glass</code> <code>glass-dark</code> <code>bevel</code> <code>bg-gradient-aero</code> <code>bg-surface|panel|card|accent</code> <code>bg-[#RRGGBB]</code> <code>bg-accent/20</code></td></tr>
-            <tr><th>Borders &amp; Depth</th><td><code>border</code> <code>border-2</code> <code>border-t|r|b|l</code> <code>border-outline|accent</code> <code>rounded-none|sm|md|lg|xl|2xl|full</code> <code>shadow-none|sm|md|lg</code></td></tr>
-            <tr><th>Typography &amp; State</th><td><code>text-xs|sm|base|lg|xl|2xl</code> <code>text-primary|muted|on-accent|accent</code> <code>font-bold</code> <code>font-mono</code> <code>truncate</code> <code>hover:*</code> <code>active:*</code> <code>selected:*</code></td></tr>
+            <tr><th>Direction &amp; Wrap</th><td><code>flex</code> <code>hidden</code> <code>flex-row</code> <code>flex-col</code> <code>flex-row-reverse</code> <code>flex-col-reverse</code> <code>flex-wrap</code> <code>flex-nowrap</code> <code>flex-wrap-reverse</code></td></tr>
+            <tr><th>Flex Ratio</th><td><code>flex-1</code> <code>flex-auto</code> <code>flex-initial</code> <code>flex-none</code> <code>grow</code> <code>grow-0</code> <code>shrink</code> <code>shrink-0</code> <code>basis-1/2</code> <code>basis-[Npx]</code> <code>basis-[N%]</code></td></tr>
+            <tr><th>Alignment</th><td><code>justify-start|center|end|between|around|evenly</code> <code>content-start|center|end|stretch|between|around|evenly</code> <code>items-start|center|end|stretch</code> <code>self-*</code></td></tr>
+            <tr><th>Spacing</th><td><code>gap-*</code> <code>gap-x-*</code> <code>gap-y-*</code> <code>gap-[Npx]</code> <code>p-*</code> <code>px-*</code> <code>py-*</code> <code>pt|pr|pb|pl-*</code> <code>m-*</code> <code>mx-*</code> <code>my-*</code> <code>mx-auto</code> <code>my-auto</code></td></tr>
+            <tr><th>Sizing &amp; Borders</th><td><code>w-full</code> <code>h-full</code> <code>w-1/2..4/5</code> <code>w-[Npx]</code> <code>h-[Npx]</code> <code>min-w-*</code> <code>max-w-*</code> <code>min-h-*</code> <code>max-h-*</code> <code>aspect-square</code> <code>aspect-video</code> <code>border</code> <code>border-2</code> <code>border-t|r|b|l</code></td></tr>
+            <tr><th>Position &amp; Clip</th><td><code>relative</code> <code>absolute</code> <code>inset-0</code> <code>inset-*</code> <code>top-*</code> <code>right-*</code> <code>bottom-*</code> <code>left-*</code> <code>overflow-visible</code> <code>overflow-hidden</code> <code>overflow-y-auto</code></td></tr>
+            <tr><th>Rejected (Grid)</th><td><code>grid</code> <code>inline-grid</code> <code>grid-cols-*</code> <code>grid-rows-*</code> <code>col-span-*</code> <code>row-span-*</code> → <code>Err(GridNotSupported)</code></td></tr>
           </tbody>
         </table>
       </div>
@@ -790,7 +620,7 @@ wayflex = { git = "https://github.com/pedryvo/wayflex", tag = "v0.1.0" }</pre>
 
   <footer>
     <div class="container footer-inner">
-      <span>Wayflex · GNU GPL-3.0-only · Rust 2024 · Built for <a href="https://github.com/pedryvo/krystal">Krystal</a></span>
+      <span>Wayflex v0.2.0 · GNU GPL-3.0-only · Rust 2024 · Pure-Flexbox Layout &amp; HitTree Engine</span>
       <div class="footer-links">
         <a href="https://github.com/pedryvo/wayflex">Repository</a>
         <a href="https://github.com/pedryvo/wayflex/releases">Releases</a>
@@ -803,92 +633,88 @@ wayflex = { git = "https://github.com/pedryvo/wayflex", tag = "v0.1.0" }</pre>
   <script>
     const I18N = {
       en: {
-        heroTitle: "Tailwind-Style Pure Flexbox for Rust & Wayland.",
-        heroSub: "Build crisp Wayland apps and Smithay shells without manual pixel arithmetic. Automatic HitTree, exact cosmic-text ellipsis truncation, and tactile Frutiger Aero / Dark Aero / Metro surfaces out of the box.",
-        ctaPlay: "Try Flexbox Playground",
-        ctaKrystal: "Built for Krystal DE",
-        pgTitle: "Interactive Pure-Flexbox Playground",
-        pgSub: "Edit .tw(...) classes live — CSS Grid tokens are intentionally rejected just like in Rust.",
-        featTitle: "Designed for Compositors & Native Wayland Apps",
-        featSub: "One predictable Flexbox model from desktop panels to 3-column file managers.",
+        heroTitle: "Pure-Flexbox Layout & Automatic HitTree for Rust & Wayland.",
+        heroSub: "Tailwind-style .tw(...) Flexbox utilities, generic Node<T> trees, pluggable Measurer<T>, overflow clipping, HiDPI PhysicalRect snapping, and front-to-back HitTree — with zero graphics or theme lock-in.",
+        ctaPlay: "Open Flexbox Playground",
+        ctaRel: "Releases",
+        pgTitle: "Interactive Pure-Flexbox & HitTree Playground",
+        pgSub: "Edit .tw(...) classes and hover boxes to inspect LayoutRect, HiDPI PhysicalRect, and HitTree::hit_test(x, y).",
+        featTitle: "Why Separate Layout from Rendering?",
+        featSub: "Tiny dependency tree (taffy + thiserror) that plugs into any Rust graphics stack.",
         f1Title: "100% Pure Flexbox",
-        f1Body: "Compiles Taffy with Grid and Block layout disabled. Every screen uses flex-row, flex-col, flex-wrap, flex-1, gap, justify, and items.",
-        f2Title: "Exact Text & Auto-Ellipsis",
-        f2Body: "Measures real cosmic-text glyph runs during layout, inherits CSS typography from parents, and ellipsizes overflowing strings cleanly.",
-        f3Title: "Zero-Drift HitTree",
-        f3Body: "Click targets come straight from laid-out Taffy rectangles with overflow-hidden clipping and scroll_y offset propagation built in.",
-        f4Title: "Aero, Dark Aero & Metro",
-        f4Body: "Switch the same Node tree between glossy Frutiger Aero glass, Dark Aero, Plastik 2026, or sharp 0px Metro with hot-reloadable TOML.",
-        galTitle: "Real PNG Renders by Wayflex",
-        galSub: "Rendered directly in Rust via examples/ with TinySkiaPainter — zero HTML, zero CSS Grid.",
+        f1Body: "Compiles Taffy with Grid and Block layout disabled. Every panel, sidebar, popover, and wrapped card grid uses pure W3C Flexbox.",
+        f2Title: "Zero Renderer Lock-In",
+        f2Body: "No tiny-skia, no font system, no hardcoded visual theme. Attach your own Node<T> payload and draw with OpenGL, Vulkan, wgpu, Skia, or Cairo.",
+        f3Title: "Pluggable Measurer<T>",
+        f3Body: "Plug cosmic-text, Pango, or FreeType into compute_layout_with_measurer so Taffy sizes text and media leaves accurately.",
+        f4Title: "HiDPI & Clipped HitTree",
+        f4Body: "Automatic edge-snapped PhysicalRect (no 1px seams at 1.25x/1.5x) and front-to-back hit_test / scroll_target respecting overflow-hidden.",
         instTitle: "Add Wayflex to Cargo.toml",
-        instSub: "Use full TinySkiaPainter or disable default features for headless Taffy + HitTree.",
+        instSub: "Compiles in ~1 second with just taffy (Flexbox-only) + thiserror.",
         copyBtn: "Copy Snippet",
         copied: "Copied!",
-        refTitle: "Tailwind Flexbox Utility Reference (v0.1)",
-        refSub: "Every token supported by .tw(\"...\") and .try_tw(\"...\").",
+        refTitle: "Tailwind Flexbox Utility Reference (v0.2)",
+        refSub: "Pure layout tokens handled by parse_tw / parse_tw_extract.",
         colCat: "Category",
         colTok: "Utilities"
       },
       pt: {
-        heroTitle: "Flexbox Puro no Estilo Tailwind para Rust & Wayland.",
-        heroSub: "Crie apps Wayland e shells Smithay sem aritmética manual de pixels. HitTree automático, truncamento exato via cosmic-text e superfícies táteis Frutiger Aero / Dark Aero / Metro prontas de fábrica.",
-        ctaPlay: "Testar Playground Flexbox",
-        ctaKrystal: "Criado para o Krystal DE",
-        pgTitle: "Playground Interativo 100% Flexbox",
-        pgSub: "Edite classes .tw(...) ao vivo — tokens de CSS Grid são rejeitados exatamente como na crate Rust.",
-        featTitle: "Feito para Compositors & Apps Nativos Wayland",
-        featSub: "Um único modelo mental Flexbox — de painéis e popovers a gerenciadores de arquivos em 3 colunas.",
+        heroTitle: "Layout 100% Flexbox e HitTree Automático para Rust & Wayland.",
+        heroSub: "Utilitários Flexbox no estilo Tailwind (.tw(...)), árvores genéricas Node<T>, Measurer<T> plugável, clipping de overflow, PhysicalRect HiDPI e HitTree — sem acoplar nenhum renderizador ou tema.",
+        ctaPlay: "Abrir Playground Flexbox",
+        ctaRel: "Releases",
+        pgTitle: "Playground Interativo Flexbox + HitTree",
+        pgSub: "Edite classes .tw(...) e passe o mouse nos blocos para inspecionar LayoutRect, PhysicalRect HiDPI e HitTree::hit_test(x, y).",
+        featTitle: "Por que Separar Diagramação de Renderização?",
+        featSub: "Árvore mínima de dependências (taffy + thiserror) que pluga em qualquer stack gráfico Rust.",
         f1Title: "100% Flexbox Puro",
-        f1Body: "Compila o Taffy sem Grid e sem Block layout. Toda tela usa flex-row, flex-col, flex-wrap, flex-1, gap, justify e items.",
-        f2Title: "Texto Exato & Reticências Automáticas",
-        f2Body: "Mede glifos reais no cosmic-text durante o layout, herda tipografia CSS do pai e aplica reticências (…) sem sobreposição.",
-        f3Title: "HitTree Sem Desalinhamento",
-        f3Body: "Áreas de clique nascem direto dos retângulos finais do Taffy, respeitando overflow-hidden e scroll_y.",
-        f4Title: "Aero, Dark Aero & Metro",
-        f4Body: "Troque a mesma árvore Node entre vidro Frutiger Aero, Dark Aero, Plastik 2026 ou Metro 0px com TOML hot-reload.",
-        galTitle: "Renders PNG Reais Gerados pelo Wayflex",
-        galSub: "Renderizados diretamente em Rust via examples/ com TinySkiaPainter — zero HTML, zero CSS Grid.",
+        f1Body: "Compila o Taffy sem Grid e sem Block layout. Painéis, sidebars, popovers e galerias responsivas usam puro Flexbox W3C.",
+        f2Title: "Zero Acoplamento de Renderer",
+        f2Body: "Sem tiny-skia, sem sistema de fontes, sem tema fixo. Anexe seu próprio payload Node<T> e desenhe em OpenGL, Vulkan, wgpu, Skia ou Cairo.",
+        f3Title: "Measurer<T> Plugável",
+        f3Body: "Conecte cosmic-text, Pango ou FreeType via compute_layout_with_measurer para o Taffy medir folhas de texto e mídia com precisão.",
+        f4Title: "HiDPI & HitTree com Clipping",
+        f4Body: "PhysicalRect com snap nas bordas (zero frestas de 1px em 1.25x/1.5x) e hit_test / scroll_target respeitando overflow-hidden.",
         instTitle: "Adicione o Wayflex ao Cargo.toml",
-        instSub: "Use com TinySkiaPainter ou desative default-features para Taffy + HitTree headless.",
+        instSub: "Compila em ~1 segundo apenas com taffy (Flexbox) + thiserror.",
         copyBtn: "Copiar Trecho",
         copied: "Copiado!",
-        refTitle: "Referência de Utilitários Tailwind Flexbox (v0.1)",
-        refSub: "Todos os tokens aceitos por .tw(\"...\") e .try_tw(\"...\").",
+        refTitle: "Referência de Utilitários Tailwind Flexbox (v0.2)",
+        refSub: "Tokens puros de layout suportados por parse_tw / parse_tw_extract.",
         colCat: "Categoria",
         colTok: "Utilitários"
       },
       es: {
-        heroTitle: "Flexbox Puro Estilo Tailwind para Rust y Wayland.",
-        heroSub: "Construye apps Wayland y shells Smithay sin aritmética manual de píxeles. HitTree automático, truncamiento exacto con cosmic-text y superficies Frutiger Aero / Dark Aero / Metro listas para usar.",
-        ctaPlay: "Probar Playground Flexbox",
-        ctaKrystal: "Creado para Krystal DE",
-        pgTitle: "Playground Interactivo 100% Flexbox",
-        pgSub: "Edita clases .tw(...) en vivo — las clases de CSS Grid se rechazan igual que en Rust.",
-        featTitle: "Diseñado para Compositores y Apps Nativas Wayland",
-        featSub: "Un solo modelo Flexbox desde barras del sistema hasta gestores de archivos de 3 columnas.",
+        heroTitle: "Layout 100% Flexbox y HitTree Automático para Rust y Wayland.",
+        heroSub: "Utilidades Flexbox estilo Tailwind (.tw(...)), árboles genéricos Node<T>, Measurer<T> conectable, recorte overflow, PhysicalRect HiDPI y HitTree — sin acoplar ningún renderizador o tema.",
+        ctaPlay: "Abrir Playground Flexbox",
+        ctaRel: "Lanzamientos",
+        pgTitle: "Playground Interactivo Flexbox + HitTree",
+        pgSub: "Edita clases .tw(...) y pasa el cursor sobre los bloques para inspeccionar LayoutRect, PhysicalRect HiDPI y HitTree::hit_test(x, y).",
+        featTitle: "¿Por qué Separar Diagramación de Renderizado?",
+        featSub: "Dependencias mínimas (taffy + thiserror) compatibles con cualquier backend gráfico de Rust.",
         f1Title: "100% Flexbox Puro",
-        f1Body: "Compila Taffy sin Grid ni Block layout. Cada interfaz usa flex-row, flex-col, flex-wrap, flex-1, gap, justify e items.",
-        f2Title: "Texto Exacto y Truncamiento",
-        f2Body: "Mide glifos reales con cosmic-text durante el layout, hereda tipografía CSS y aplica puntos suspensivos automáticamente.",
-        f3Title: "HitTree Preciso",
-        f3Body: "Las zonas de clic salen directo de los rectángulos finales de Taffy respetando overflow-hidden y scroll_y.",
-        f4Title: "Aero, Dark Aero y Metro",
-        f4Body: "Cambia el mismo árbol Node entre vidrio Frutiger Aero, Dark Aero, Plastik 2026 o Metro 0px mediante TOML.",
-        galTitle: "Renders PNG Reales de Wayflex",
-        galSub: "Renderizados directamente en Rust con TinySkiaPainter — cero HTML, cero CSS Grid.",
+        f1Body: "Compila Taffy sin Grid ni Block layout. Paneles, barras laterales, popovers y tarjetas usan puro Flexbox W3C.",
+        f2Title: "Sin Bloqueo de Renderizador",
+        f2Body: "Sin tiny-skia, sin fuentes ni temas fijos. Adjunta tu propio Node<T> y dibuja con OpenGL, Vulkan, wgpu, Skia o Cairo.",
+        f3Title: "Measurer<T> Conectable",
+        f3Body: "Integra cosmic-text, Pango o FreeType en compute_layout_with_measurer para medir hojas de texto y media con precisión.",
+        f4Title: "HiDPI y HitTree Recortado",
+        f4Body: "PhysicalRect ajustado a píxeles (sin grietas de 1px en 1.25x/1.5x) y hit_test / scroll_target respetando overflow-hidden.",
         instTitle: "Añade Wayflex a Cargo.toml",
-        instSub: "Usa TinySkiaPainter completo o desactiva default-features para modo headless.",
+        instSub: "Compila en ~1 segundo solo con taffy (Flexbox) + thiserror.",
         copyBtn: "Copiar Código",
         copied: "¡Copiado!",
-        refTitle: "Referencia de Utilidades Tailwind Flexbox (v0.1)",
-        refSub: "Todos los tokens soportados por .tw(\"...\") y .try_tw(\"...\").",
+        refTitle: "Referencia de Utilidades Tailwind Flexbox (v0.2)",
+        refSub: "Tokens puros de layout soportados por parse_tw / parse_tw_extract.",
         colCat: "Categoría",
         colTok: "Utilidades"
       }
     };
 
     let currentLang = "en";
+    let currentScale = 1.5;
+
     function setLang(lang) {
       currentLang = I18N[lang] ? lang : "en";
       document.documentElement.lang = currentLang;
@@ -910,13 +736,18 @@ wayflex = { git = "https://github.com/pedryvo/wayflex", tag = "v0.1.0" }</pre>
       btn.addEventListener("click", () => setLang(btn.getAttribute("data-set-lang")));
     });
 
-    document.querySelectorAll("[data-set-theme]").forEach((btn) => {
+    document.querySelectorAll("[data-set-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const t = btn.getAttribute("data-set-theme");
-        document.documentElement.setAttribute("data-theme", t);
-        document.querySelectorAll("[data-set-theme]").forEach((b) => {
-          b.classList.toggle("active", b === btn);
-        });
+        document.documentElement.setAttribute("data-mode", btn.getAttribute("data-set-mode"));
+        document.querySelectorAll("[data-set-mode]").forEach((b) => b.classList.toggle("active", b === btn));
+      });
+    });
+
+    document.querySelectorAll("[data-scale]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentScale = parseFloat(btn.getAttribute("data-scale"));
+        document.getElementById("scaleLbl").textContent = currentScale.toFixed(currentScale % 1 === 0 ? 1 : 2);
+        document.querySelectorAll("[data-scale]").forEach((b) => b.classList.toggle("active", b === btn));
         updatePlayground();
       });
     });
@@ -927,8 +758,29 @@ wayflex = { git = "https://github.com/pedryvo/wayflex", tag = "v0.1.0" }</pre>
     const pgCode = document.getElementById("pgCode");
 
     function isGridClass(tok) {
-      return tok === "grid" || /^(grid-cols-|grid-rows-|col-span-|row-span-|col-start-|row-start-)/.test(tok);
+      return tok === "grid" || tok === "inline-grid" || /^(grid-cols-|grid-rows-|grid-flow-|col-span-|row-span-|col-start-|row-start-|col-end-|row-end-|auto-cols-|auto-rows-)/.test(tok);
     }
+
+    function inspectBox(box) {
+      const stageRect = pgStage.getBoundingClientRect();
+      const r = box.getBoundingClientRect();
+      const x = r.left - stageRect.left;
+      const y = r.top - stageRect.top;
+      const w = r.width;
+      const h = r.height;
+      const x0 = Math.round(x * currentScale);
+      const y0 = Math.round(y * currentScale);
+      const x1 = Math.round((x + w) * currentScale);
+      const y1 = Math.round((y + h) * currentScale);
+      document.getElementById("hitId").textContent = `Some("${box.dataset.id}")`;
+      document.getElementById("hitLogical").textContent = `(${x.toFixed(0)}, ${y.toFixed(0)} ${w.toFixed(0)}x${h.toFixed(0)})`;
+      document.getElementById("hitPhys").textContent = `(${x0}, ${y0} ${x1 - x0}x${y1 - y0})`;
+    }
+
+    pgStage.querySelectorAll(".pg-box").forEach((box) => {
+      box.addEventListener("mouseenter", () => inspectBox(box));
+      box.addEventListener("click", () => inspectBox(box));
+    });
 
     function updatePlayground() {
       const raw = twInput.value.trim();
@@ -936,7 +788,7 @@ wayflex = { git = "https://github.com/pedryvo/wayflex", tag = "v0.1.0" }</pre>
       const badGrid = tokens.find(isGridClass);
 
       if (badGrid) {
-        pgError.textContent = `Err(WayflexStyleError::GridNotSupported("${badGrid}")) — Wayflex is 100% pure Flexbox!`;
+        pgError.textContent = `Err(WayflexStyleError::GridNotSupported("${badGrid}")) — wayflex is 100% Flexbox!`;
         pgError.classList.add("visible");
       } else {
         pgError.classList.remove("visible");
@@ -980,23 +832,21 @@ wayflex = { git = "https://github.com/pedryvo/wayflex", tag = "v0.1.0" }</pre>
 
       Object.assign(pgStage.style, st);
 
-      const theme = document.documentElement.getAttribute("data-theme");
-      const themeFn = theme === "metro" ? "ThemeTokens::metro()" : theme === "dark-aero" ? "ThemeTokens::dark_aero()" : "ThemeTokens::frutiger_aero()";
       pgCode.textContent =
 `use wayflex::prelude::*;
 
-let ui = div()
+let ui: Node = div()
     .try_tw("${raw}")?
     .children([
-        button("wifi", "Wi-Fi").tw("bg-accent text-on-accent"),
-        button("bt", "Bluetooth").tw("bg-accent text-on-accent"),
-        button("aero", "Aero Glass").tw("bg-accent text-on-accent"),
-        button("vsync", "GPU VSync").tw("bg-accent text-on-accent"),
+        div().id("panel.launcher").tw("w-[120px] h-[56px]"),
+        div().id("panel.workspace").tw("w-[120px] h-[56px]"),
+        div().id("panel.tray").tw("w-[120px] h-[56px]"),
+        div().id("panel.clock").tw("w-[120px] h-[56px]"),
     ]);
 
-let layout = compute_layout(&ui, 640.0, 240.0, 1.5);
+let layout = compute_layout(&ui, 640.0, 240.0, ${currentScale.toFixed(currentScale % 1 === 0 ? 1 : 2)});
 let hits = layout.hit_tree();
-let pixmap = TinySkiaPainter::new().paint(&layout, &${themeFn})?;`;
+// Render each ComputedNode with OpenGL, Vulkan, wgpu, Skia, or Cairo!`;
     }
 
     twInput.addEventListener("input", updatePlayground);

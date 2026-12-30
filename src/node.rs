@@ -1,102 +1,101 @@
-//! Declarative pure-Flexbox UI node tree for `wayflex`.
+//! Declarative, renderer-agnostic pure-Flexbox node tree (`Node<T>`).
+//!
+//! Each node carries a generic application payload `T` (defaulting to `()`), so
+//! any Wayland compositor or GUI app can attach its own visual, paint, text, or
+//! widget metadata while `wayflex` computes exact W3C Flexbox geometry and hitboxes.
 
 use crate::style::{
-    AlignItems, ColorRef, Dim, Edges, FlexDirection, FlexWrap, JustifyContent, NodeInteraction,
-    StyleSet, SurfaceMaterial,
+    AlignContent, AlignItems, AlignSelf, Dim, Edges, FlexDirection, FlexStyle, FlexWrap,
+    JustifyContent, OverflowMode, PositionMode,
 };
 use crate::tw::{WayflexStyleError, apply_tw, apply_tw_strict};
 
-/// Content payload carried by a [`Node`].
+/// Declarative Flexbox layout node carrying optional user payload `T`.
 #[derive(Debug, Clone, PartialEq)]
-pub enum NodeKind {
-    /// Generic Flexbox container.
-    Box,
-    /// Single-line or truncated text label.
-    Text(String),
-    /// Inline SVG icon rendered at physical HiDPI resolution (`size_px` logical).
-    SvgIcon { svg: String, size_px: f32 },
-    /// Progress bar (`0.0..=1.0`).
-    Progress { value: f32 },
-    /// Flexible empty spacer (`flex-1`).
-    Spacer,
-}
-
-/// Declarative Flexbox UI element.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Node {
+pub struct Node<T = ()> {
     pub id: Option<String>,
-    pub kind: NodeKind,
-    pub styles: StyleSet,
-    pub interaction: NodeInteraction,
+    pub style: FlexStyle,
     pub scroll_y: f32,
-    pub children: Vec<Node>,
+    pub data: T,
+    pub children: Vec<Node<T>>,
 }
 
-impl Node {
-    /// Creates a new [`Node`] with the given [`NodeKind`].
+impl<T: Default> Default for Node<T> {
+    fn default() -> Self {
+        Self::new(T::default())
+    }
+}
+
+impl<T> Node<T> {
+    /// Creates a new [`Node`] carrying custom payload `data`.
     #[must_use]
-    pub fn new(kind: NodeKind) -> Self {
+    pub fn new(data: T) -> Self {
         Self {
             id: None,
-            kind,
-            styles: StyleSet::default(),
-            interaction: NodeInteraction::default(),
+            style: FlexStyle::default(),
             scroll_y: 0.0,
+            data,
             children: Vec::new(),
         }
     }
 
-    /// Assigns an interactive identifier used by [`crate::hit::HitTree`].
+    /// Assigns an interactive identifier used by [`crate::hit::HitTree`] and lookup helpers.
     #[must_use]
     pub fn id(mut self, id: impl Into<String>) -> Self {
         self.id = Some(id.into());
         self
     }
 
-    /// Applies whitespace-separated Tailwind Flexbox utility classes.
-    ///
-    /// Unknown classes are ignored; for strict validation in tests use [`Node::try_tw`].
+    /// Replaces the custom payload attached to this node.
     #[must_use]
-    pub fn tw(mut self, classes: &str) -> Self {
-        apply_tw(&mut self.styles, classes);
+    pub fn data(mut self, data: T) -> Self {
+        self.data = data;
         self
     }
 
-    /// Strictly applies Tailwind Flexbox utility classes, returning an error for unknown or CSS Grid tokens.
+    /// Transforms this node's payload type while preserving layout structure.
+    #[must_use]
+    pub fn map_data<U>(self, f: &mut impl FnMut(T) -> U) -> Node<U> {
+        let data = f(self.data);
+        let children = self
+            .children
+            .into_iter()
+            .map(|child| child.map_data(f))
+            .collect();
+        Node {
+            id: self.id,
+            style: self.style,
+            scroll_y: self.scroll_y,
+            data,
+            children,
+        }
+    }
+
+    /// Applies whitespace-separated Tailwind Flexbox utility classes.
+    ///
+    /// Non-layout tokens are ignored; for strict validation (including rejecting unknown
+    /// classes and CSS Grid tokens), use [`Node::try_tw`].
+    #[must_use]
+    pub fn tw(mut self, classes: &str) -> Self {
+        apply_tw(&mut self.style, classes);
+        self
+    }
+
+    /// Strictly applies Tailwind Flexbox utility classes, returning an error on unknown
+    /// or CSS Grid classes.
     pub fn try_tw(mut self, classes: &str) -> Result<Self, WayflexStyleError> {
-        apply_tw_strict(&mut self.styles, classes)?;
+        apply_tw_strict(&mut self.style, classes)?;
         Ok(self)
     }
 
-    /// Sets hover interaction state (activates `hover:*` style overrides).
+    /// Replaces the node's [`FlexStyle`].
     #[must_use]
-    pub fn hovered(mut self, hovered: bool) -> Self {
-        self.interaction.hovered = hovered;
+    pub fn style(mut self, style: FlexStyle) -> Self {
+        self.style = style;
         self
     }
 
-    /// Sets pressed/active interaction state (activates `active:*` style overrides).
-    #[must_use]
-    pub fn pressed(mut self, pressed: bool) -> Self {
-        self.interaction.pressed = pressed;
-        self
-    }
-
-    /// Sets selected interaction state (activates `selected:*` style overrides).
-    #[must_use]
-    pub fn selected(mut self, selected: bool) -> Self {
-        self.interaction.selected = selected;
-        self
-    }
-
-    /// Applies a full [`NodeInteraction`] struct.
-    #[must_use]
-    pub fn interaction(mut self, interaction: NodeInteraction) -> Self {
-        self.interaction = interaction;
-        self
-    }
-
-    /// Sets vertical scroll offset in logical pixels (for `overflow-y-auto` containers).
+    /// Sets vertical scroll offset in logical pixels (active when `overflow-y-auto` is set).
     #[must_use]
     pub fn scroll_y(mut self, offset: f32) -> Self {
         self.scroll_y = offset.max(0.0);
@@ -105,7 +104,7 @@ impl Node {
 
     /// Appends a single child node.
     #[must_use]
-    pub fn child(mut self, child: Node) -> Self {
+    pub fn child(mut self, child: Node<T>) -> Self {
         self.children.push(child);
         self
     }
@@ -114,188 +113,165 @@ impl Node {
     #[must_use]
     pub fn children<I>(mut self, children: I) -> Self
     where
-        I: IntoIterator<Item = Node>,
+        I: IntoIterator<Item = Node<T>>,
     {
         self.children.extend(children);
         self
     }
 
-    // --- Typed Flexbox & Visual Builder Shortcuts ---
+    // --- Typed Flexbox Builder Shortcuts ---
 
     /// Sets `flex-direction: row`.
     #[must_use]
     pub fn flex_row(mut self) -> Self {
-        self.styles.base.direction = FlexDirection::Row;
+        self.style.direction = FlexDirection::Row;
         self
     }
 
     /// Sets `flex-direction: column`.
     #[must_use]
     pub fn flex_col(mut self) -> Self {
-        self.styles.base.direction = FlexDirection::Column;
+        self.style.direction = FlexDirection::Column;
         self
     }
 
     /// Enables `flex-wrap: wrap`.
     #[must_use]
     pub fn flex_wrap(mut self) -> Self {
-        self.styles.base.wrap = FlexWrap::Wrap;
+        self.style.wrap = FlexWrap::Wrap;
         self
     }
 
     /// Sets `flex: 1 1 0px`.
     #[must_use]
     pub fn flex_1(mut self) -> Self {
-        self.styles.base.flex_grow = 1.0;
-        self.styles.base.flex_shrink = 1.0;
-        self.styles.base.flex_basis = Dim::Px(0.0);
+        self.style.flex_grow = 1.0;
+        self.style.flex_shrink = 1.0;
+        self.style.flex_basis = Dim::Px(0.0);
+        self
+    }
+
+    /// Sets `flex-shrink: 0`.
+    #[must_use]
+    pub fn shrink_0(mut self) -> Self {
+        self.style.flex_shrink = 0.0;
         self
     }
 
     /// Sets uniform gap in logical pixels.
     #[must_use]
     pub fn gap(mut self, px: f32) -> Self {
-        self.styles.base.gap_x = px;
-        self.styles.base.gap_y = px;
+        self.style.gap_x = px;
+        self.style.gap_y = px;
         self
     }
 
     /// Sets uniform padding in logical pixels.
     #[must_use]
     pub fn p(mut self, px: f32) -> Self {
-        self.styles.base.padding = Edges::all(px);
+        self.style.padding = Edges::all(px);
         self
     }
 
     /// Sets horizontal padding in logical pixels.
     #[must_use]
     pub fn px(mut self, px: f32) -> Self {
-        self.styles.base.padding.left = px;
-        self.styles.base.padding.right = px;
+        self.style.padding.left = px;
+        self.style.padding.right = px;
         self
     }
 
     /// Sets vertical padding in logical pixels.
     #[must_use]
     pub fn py(mut self, px: f32) -> Self {
-        self.styles.base.padding.top = px;
-        self.styles.base.padding.bottom = px;
+        self.style.padding.top = px;
+        self.style.padding.bottom = px;
         self
     }
 
     /// Sets main-axis justification.
     #[must_use]
     pub fn justify(mut self, j: JustifyContent) -> Self {
-        self.styles.base.justify_content = Some(j);
+        self.style.justify_content = Some(j);
+        self
+    }
+
+    /// Sets multi-line cross-axis distribution.
+    #[must_use]
+    pub fn align_content(mut self, ac: AlignContent) -> Self {
+        self.style.align_content = Some(ac);
         self
     }
 
     /// Sets cross-axis alignment.
     #[must_use]
     pub fn items(mut self, a: AlignItems) -> Self {
-        self.styles.base.align_items = Some(a);
+        self.style.align_items = Some(a);
+        self
+    }
+
+    /// Overrides cross-axis alignment on this item.
+    #[must_use]
+    pub fn align_self(mut self, a: AlignSelf) -> Self {
+        self.style.align_self = Some(a);
         self
     }
 
     /// Sets explicit width.
     #[must_use]
     pub fn w(mut self, dim: Dim) -> Self {
-        self.styles.base.width = dim;
+        self.style.width = dim;
         self
     }
 
     /// Sets explicit height.
     #[must_use]
     pub fn h(mut self, dim: Dim) -> Self {
-        self.styles.base.height = dim;
+        self.style.height = dim;
         self
     }
 
-    /// Sets corner radius in logical pixels.
+    /// Sets positioning mode.
     #[must_use]
-    pub fn rounded(mut self, px: f32) -> Self {
-        self.styles.base.corner_radius = px.max(0.0);
+    pub fn position(mut self, mode: PositionMode) -> Self {
+        self.style.position = mode;
         self
     }
 
-    /// Sets background color reference.
+    /// Sets overflow clipping / scroll policy.
     #[must_use]
-    pub fn bg(mut self, color: ColorRef) -> Self {
-        self.styles.base.background = Some(color);
-        self
-    }
-
-    /// Sets surface material (`Glass`, `GlassDark`, `Bevel`, `AeroGradient`, `Solid`).
-    #[must_use]
-    pub fn material(mut self, mat: SurfaceMaterial) -> Self {
-        self.styles.base.material = mat;
-        self
-    }
-
-    /// Sets text color reference.
-    #[must_use]
-    pub fn text_color(mut self, color: ColorRef) -> Self {
-        self.styles.base.text_color = Some(color);
+    pub fn overflow(mut self, mode: OverflowMode) -> Self {
+        self.style.overflow = mode;
         self
     }
 }
 
-/// Creates a generic Flexbox container (`flex-row` by default).
+/// Creates a generic Flexbox container (`flex-row` by default) with default payload `T::default()`.
 #[must_use]
-pub fn div() -> Node {
-    Node::new(NodeKind::Box)
+pub fn div<T: Default>() -> Node<T> {
+    Node::new(T::default())
 }
 
-/// Creates a horizontal Flexbox container (`flex-row`).
+/// Creates a horizontal Flexbox container (`flex-row`) with default payload `T::default()`.
 #[must_use]
-pub fn row() -> Node {
-    Node::new(NodeKind::Box).flex_row()
+pub fn row<T: Default>() -> Node<T> {
+    Node::new(T::default()).flex_row()
 }
 
-/// Creates a vertical Flexbox container (`flex-col`).
+/// Creates a vertical Flexbox container (`flex-col`) with default payload `T::default()`.
 #[must_use]
-pub fn col() -> Node {
-    Node::new(NodeKind::Box).flex_col()
+pub fn col<T: Default>() -> Node<T> {
+    Node::new(T::default()).flex_col()
 }
 
-/// Creates a text leaf node.
+/// Creates a leaf Flexbox node carrying custom payload `data`.
 #[must_use]
-pub fn text(content: impl Into<String>) -> Node {
-    Node::new(NodeKind::Text(content.into()))
+pub fn leaf<T>(data: T) -> Node<T> {
+    Node::new(data)
 }
 
-/// Creates an interactive button box containing a centered text label.
+/// Creates a flexible empty spacer (`flex-1`) with default payload `T::default()`.
 #[must_use]
-pub fn button(id: impl Into<String>, label: impl Into<String>) -> Node {
-    row()
-        .id(id)
-        .tw("items-center justify-center px-3 py-1 rounded-md bevel border border-outline")
-        .child(text(label).tw("truncate"))
-}
-
-/// Creates an SVG icon leaf node with explicit logical `size_px`.
-#[must_use]
-pub fn icon_svg(svg: impl Into<String>, size_px: f32) -> Node {
-    let size = size_px.max(4.0);
-    Node::new(NodeKind::SvgIcon {
-        svg: svg.into(),
-        size_px: size,
-    })
-    .w(Dim::Px(size))
-    .h(Dim::Px(size))
-}
-
-/// Creates a progress bar leaf node (`value` clamped to `0.0..=1.0`).
-#[must_use]
-pub fn progress(value: f32) -> Node {
-    Node::new(NodeKind::Progress {
-        value: value.clamp(0.0, 1.0),
-    })
-    .tw("h-2 rounded-full")
-}
-
-/// Creates a flexible spacer (`flex-1`) that pushes sibling items apart.
-#[must_use]
-pub fn spacer() -> Node {
-    Node::new(NodeKind::Spacer).flex_1()
+pub fn spacer<T: Default>() -> Node<T> {
+    Node::new(T::default()).flex_1()
 }
