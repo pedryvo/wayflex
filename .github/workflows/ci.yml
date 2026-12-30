@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check-and-test:
+    name: Format, Clippy, Tests & Docs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Noto fonts for cosmic-text measurement tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fonts-noto-core fontconfig
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run clippy (default features)
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Run clippy (headless / no-default-features)
+        run: cargo clippy --no-default-features --all-targets -- -D warnings
+
+      - name: Run tests (default features)
+        run: cargo test --all-targets
+
+      - name: Run tests (headless / no-default-features)
+        run: cargo test --no-default-features --all-targets
+
+      - name: Run doc tests
+        run: cargo test --doc
+
+      - name: Build documentation
+        env:
+          RUSTDOCFLAGS: "-D warnings"
+        run: cargo doc --no-deps
+
+      - name: Smoke-run PNG examples
+        run: |
+          cargo run --example aero_dashboard -- /tmp/wayflex-ci-previews
+          cargo run --example folio_files -- /tmp/wayflex-ci-previews
+          cargo run --example quick_settings -- /tmp/wayflex-ci-previews
+          ls -lh /tmp/wayflex-ci-previews

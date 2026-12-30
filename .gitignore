@@ -1,0 +1,7 @@
+/target
+Cargo.lock
+*.png
+!docs/pages/*.png
+!docs/pages/previews/*.png
+!assets/*.png
+.DS_Store

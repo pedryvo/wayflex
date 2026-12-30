@@ -1,0 +1,120 @@
+name: Release & Pages
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional tag name for manual Pages/release validation"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "wayflex-pages"
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-and-release:
+    name: Build, Test & Publish Release Artifacts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Noto fonts for crisp PNG renders
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fonts-noto-core fontconfig
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Validate formatting, clippy & tests
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --all-targets -- -D warnings
+          cargo clippy --no-default-features --all-targets -- -D warnings
+          cargo test --all-targets
+          cargo test --doc
+
+      - name: Generate release example PNGs & checksums
+        run: |
+          TAG="${GITHUB_REF_NAME:-v0.1.0}"
+          mkdir -p dist/previews
+          cargo run --release --example aero_dashboard -- dist/previews
+          cargo run --release --example folio_files -- dist/previews
+          cargo run --release --example quick_settings -- dist/previews
+          tar -czf "dist/wayflex-${TAG}-examples-png.tar.gz" -C dist/previews .
+          (cd dist && sha256sum "wayflex-${TAG}-examples-png.tar.gz" previews/*.png > SHA256SUMS)
+          ls -lh dist dist/previews
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          NOTES=$(cat <<EOF
+          ## Wayflex ${TAG}
+
+          Tailwind-inspired **100% pure-Flexbox** UI layout, automatic \`HitTree\`, and tactile glass rendering engine for Rust & Wayland (powered by \`taffy\` 0.17, \`tiny-skia\`, \`cosmic-text\`, and \`resvg\`).
+
+          ### Highlights
+          - Pure W3C Flexbox engine (\`taffy\` with \`grid\` disabled; rejects CSS Grid classes with \`GridNotSupported\`)
+          - Tailwind-style \`.tw("...")\` utility parser + typed fluent builders + CSS typography inheritance
+          - Exact \`cosmic-text\` measurement & automatic ellipsis truncation (\`truncate\`)
+          - Front-to-back \`HitTree\` respecting \`overflow-hidden\` and \`overflow-y-auto\`
+          - Built-in \`Frutiger Aero\`, \`Dark Aero\`, \`Metro\`, and \`Plastik 2026\` themes + Krystal TOML compatibility
+
+          ### Interactive Playground
+          https://pedryvo.github.io/wayflex/
+          EOF
+          )
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" dist/wayflex-*.tar.gz dist/SHA256SUMS dist/previews/*.png --clobber
+          else
+            gh release create "${TAG}" \
+              dist/wayflex-*.tar.gz \
+              dist/SHA256SUMS \
+              dist/previews/*.png \
+              --title "Wayflex ${TAG}" \
+              --notes "${NOTES}"
+          fi
+
+  deploy-pages:
+    name: Deploy GitHub Pages
+    runs-on: ubuntu-latest
+    needs: build-and-release
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/pages
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
